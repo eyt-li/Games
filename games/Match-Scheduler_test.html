@@ -7146,6 +7146,155 @@ function switchMainView(view) {
   if (currentView === 'tournament') render();
 })();
 </script>
+// ============================================================
+// TOP SCORERS TAB (by category / by team)
+// Paste at the very end of the main script block, just above </script>.
+// ============================================================
+(function () {
+  const css = `
+    #tabScorers { padding: 8px 16px; font-size: 14px; white-space: nowrap; }
+    .sc-switch { display: inline-flex; background: #e5e7eb; border-radius: 10px; padding: 3px; gap: 3px; margin-bottom: 14px; flex-wrap: wrap; }
+    .sc-switch button { padding: 7px 14px; border-radius: 8px; font-size: 13px; font-weight: 700; color: #4b5563; background: transparent; border: 0; cursor: pointer; }
+    .sc-switch button.on { background: #10b981; color: #fff; box-shadow: 0 2px 6px rgba(16,185,129,.35); }
+    .sc-box { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+    .sc-title { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 800; color: #111827; margin-bottom: 10px; }
+    .sc-wrap { overflow-x: auto; }
+    .sc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .sc-table th { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: #6b7280; font-weight: 600; text-align: center; padding: 6px 8px; border-bottom: 2px solid #cbd5e1; }
+    .sc-table td { padding: 7px 8px; border-bottom: 1px solid #e5e7eb; text-align: center; }
+    .sc-table th.l, .sc-table td.l { text-align: left; }
+    .sc-table td.rk { width: 34px; font-weight: 800; color: #6b7280; }
+    .sc-table tr.top1 td { background: #fef9c3; }
+    .sc-table tr.top2 td { background: #f3f4f6; }
+    .sc-table tr.top3 td { background: #fff7ed; }
+    .sc-table td.pl { font-weight: 700; color: #111827; }
+    .sc-table td.tm { color: #6b7280; font-size: 12px; }
+    .sc-table td.g { font-weight: 800; color: #047857; }
+    .sc-table td.a { font-weight: 700; color: #1d4ed8; }
+    .sc-table td.p { font-weight: 800; }
+    .sc-teams { display: flex; flex-wrap: wrap; gap: 12px; }
+    .sc-team { flex: 1 1 280px; max-width: 100%; border: 1px solid #e5e7eb; border-top: 4px solid var(--tc, #10b981); border-radius: 8px; padding: 10px; background: #f9fafb; }
+    .sc-team h4 { font-size: 14px; font-weight: 800; color: #111827; margin: 0 0 6px; }
+    .sc-empty { font-size: 12px; color: #9ca3af; padding: 6px 0; }
+    @media (max-width: 639px) {
+      #tabScorers { padding: 6px 10px; font-size: 13px; }
+      .sc-box { padding: 10px; }
+      .sc-team { flex-basis: 100%; }
+    }
+  `;
+  const st = document.createElement('style');
+  st.id = 'topScorersStyles';
+  st.textContent = css;
+  document.head.appendChild(st);
 
+  const toA = x => Array.isArray(x) ? x.filter(v => v != null) : (x && typeof x === 'object' ? Object.values(x) : []);
+  const wrap = (name, fn) => { const orig = window[name]; window[name] = function (...a) { return fn(orig, ...a); }; };
+  let mode = 'cat';   // 'cat' = leaderboard per category, 'team' = leaderboard per team
+
+  // ---- the tab button and the view ----
+  const after = document.getElementById('tabBracket') || document.getElementById('tabStandings');
+  after.insertAdjacentHTML('afterend',
+    `<button id="tabScorers" class="tab-inactive px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 text-gray-600">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3h14v4a7 7 0 01-14 0V3zM12 14v4m-4 3h8M3 5h2m14 0h2"/></svg>
+      Top scorers</button>`);
+  const holder = document.getElementById('bracketView') || document.getElementById('standingsView');
+  holder.insertAdjacentHTML('afterend',
+    '<div id="scorersView" class="max-w-7xl mx-auto px-4 pb-12 hidden"><div id="scorersBody"></div></div>');
+  const tab = document.getElementById('tabScorers');
+  const view = document.getElementById('scorersView');
+  const body = document.getElementById('scorersBody');
+
+  // ---- collect goals and assists for one category ----
+  function goalsOf(m) {
+    const g = toA(m.goals).map(x => ({ side: +x.side === 2 ? 2 : 1, p: (x.p || '').trim(), a: (x.a || '').trim() }));
+    if (g.length) return g;
+    return [1, 2].flatMap(s => toA(m['scorers' + s]).map(p => ({ side: s, p: String(p).trim(), a: '' })));
+  }
+  function collect(cat) {
+    const map = {};
+    const add = (team, name, field) => {
+      if (!name) return;
+      const k = team + '||' + name;
+      const r = map[k] = map[k] || { name, team, g: 0, a: 0 };
+      r[field]++;
+    };
+    cat.matches.forEach(m => {
+      goalsOf(m).forEach(g => {
+        const team = displayName(cat, m, g.side);
+        add(team, g.p, 'g');
+        add(team, g.a, 'a');
+      });
+    });
+    return Object.values(map).sort((x, y) =>
+      (y.g - x.g) || (y.a - x.a) || x.name.localeCompare(y.name, undefined, { sensitivity: 'base' }));
+  }
+
+  // ---- tables ----
+  function table(rows, showTeam) {
+    if (!rows.length) return '<div class="sc-empty">No goals recorded yet.</div>';
+    let rank = 0, prev = null;
+    const body = rows.map((r, i) => {
+      const key = r.g + '-' + r.a;
+      if (key !== prev) { rank = i + 1; prev = key; }
+      const cls = rank <= 3 && r.g + r.a > 0 ? ' class="top' + rank + '"' : '';
+      return `<tr${cls}><td class="rk">${rank}</td><td class="l pl">${esc(r.name)}</td>
+        ${showTeam ? `<td class="l tm">${esc(r.team)}</td>` : ''}
+        <td class="g">${r.g}</td><td class="a">${r.a}</td><td class="p">${r.g + r.a}</td></tr>`;
+    }).join('');
+    return `<div class="sc-wrap"><table class="sc-table"><thead><tr>
+      <th>#</th><th class="l">Player</th>${showTeam ? '<th class="l">Team</th>' : ''}
+      <th>Goals</th><th>Assists</th><th>G+A</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  }
+
+  function renderScorers() {
+    if (!body) return;
+    if (state.trackScorers === false) {
+      body.innerHTML = '<div class="sc-box"><div class="sc-empty">Goal scorers are turned off for this tournament. Tick "Track who scored" in Setup to use this tab.</div></div>';
+      return;
+    }
+    const cats = state.categories.filter(c => c.matches.length);
+    const switcher = `<div class="sc-switch">
+      <button type="button" data-sm="cat" class="${mode === 'cat' ? 'on' : ''}">🏆 By category</button>
+      <button type="button" data-sm="team" class="${mode === 'team' ? 'on' : ''}">👥 By team</button></div>`;
+    if (!cats.length) {
+      body.innerHTML = switcher + '<div class="sc-box"><div class="sc-empty">No categories yet.</div></div>';
+      return;
+    }
+    const html = cats.map(cat => {
+      const rows = collect(cat);
+      const head = `<div class="sc-title"><span class="cat-dot" style="background:${esc(cat.color)}"></span>${esc(cat.name)}</div>`;
+      if (mode === 'cat') return `<div class="sc-box">${head}${table(rows, true)}</div>`;
+      const teams = cat.teams.map(t => {
+        const tr = rows.filter(r => r.team === t);
+        return `<div class="sc-team" style="--tc:${esc(cat.color)}"><h4>${esc(t)}</h4>${table(tr, false)}</div>`;
+      }).join('');
+      return `<div class="sc-box">${head}<div class="sc-teams">${teams || '<div class="sc-empty">No teams yet.</div>'}</div></div>`;
+    }).join('');
+    body.innerHTML = switcher + html;
+  }
+
+  view.addEventListener('click', e => {
+    const b = e.target.closest('[data-sm]');
+    if (!b) return;
+    mode = b.dataset.sm;
+    renderScorers();
+  });
+
+  // ---- tab switching (works together with the other tabs) ----
+  wrap('showTab', (o, name) => {
+    const mine = name === 'Scorers';
+    o(mine ? '__none' : name);   // an unknown name just hides every other tab
+    tab.className = (mine ? 'tab-active' : 'tab-inactive') + ' px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5' + (mine ? '' : ' text-gray-600');
+    view.classList.toggle('hidden', !mine);
+    if (mine) renderScorers();
+  });
+  tab.addEventListener('click', () => showTab('Scorers'));
+
+  // ---- keep it up to date when scores change ----
+  wrap('render', o => { o(); renderScorers(); });
+  wrap('refreshDerived', (o, id) => { o(id); renderScorers(); });
+
+  if (currentView === 'tournament') render();
+})();
 </body>
 </html>
