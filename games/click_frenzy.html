@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>⚡ CLICK FRENZY · global leaderboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: linear-gradient(145deg, #0b0e1a 0%, #1a1f2f 100%);
+      min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Segoe UI', 'Poppins', system-ui, sans-serif;
+      padding: 12px;
+    }
+    .game-container {
+      max-width: 850px; width: 100%;
+      background: rgba(20, 25, 40, 0.85);
+      backdrop-filter: blur(10px);
+      border-radius: 48px;
+      padding: 28px 24px 32px;
+      box-shadow: 0 25px 40px -8px rgba(0, 0, 0, 0.7), 0 0 0 2px rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(120, 180, 255, 0.15);
+    }
+    h1 {
+      text-align: center; font-size: 2.4rem; font-weight: 800;
+      letter-spacing: -0.5px;
+      background: linear-gradient(120deg, #b7e1ff, #7aa9ff, #c084fc);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      margin-bottom: 8px;
+      filter: drop-shadow(0 4px 6px rgba(0, 30, 80, 0.6));
+    }
+    .subhead {
+      text-align: center; color: #8fa3c9; font-size: 0.95rem;
+      margin-bottom: 20px; font-weight: 400;
+      border-bottom: 1px dashed #2e3b52; padding-bottom: 16px;
+    }
+    .name-row {
+      display: flex; align-items: center; justify-content: center;
+      gap: 10px; margin-bottom: 22px; flex-wrap: wrap;
+    }
+    .name-row label {
+      color: #b8c7e0; font-weight: 600; font-size: 0.95rem;
+    }
+    .name-row input {
+      background: #141c2c; border: 1px solid #334a6b; color: white;
+      font-weight: 600; padding: 10px 18px; border-radius: 40px;
+      font-size: 1rem; outline: none; transition: 0.15s;
+      width: 220px; max-width: 60vw;
+    }
+    .name-row input:hover { border-color: #5f8aff; }
+    .name-row input:focus {
+      border-color: #8ab4ff; box-shadow: 0 0 0 3px #3f7eff40;
+    }
+    .name-row .badge {
+      font-size: 0.72rem; color: #8fa3c9; background: #101a2e;
+      padding: 4px 10px; border-radius: 30px; border: 1px solid #2f4468;
+      white-space: nowrap;
+    }
+    .name-row .badge.warn { color: #ffd966; border-color: #6b5a2a; background: #2a2413; }
+
+    .config-panel {
+      display: flex; flex-wrap: wrap; gap: 16px;
+      justify-content: center; margin-bottom: 24px;
+    }
+    .mode-group {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+      gap: 12px; background: #0e131f; padding: 8px 16px;
+      border-radius: 100px; border: 1px solid #263048;
+    }
+    .mode-group label {
+      display: flex; align-items: center; gap: 6px;
+      color: #b8c7e0; font-weight: 500; font-size: 0.9rem;
+      cursor: pointer; padding: 6px 12px; border-radius: 30px;
+      transition: 0.15s; background: #1a2236;
+    }
+    .mode-group label:has(input:checked) {
+      background: #2f4b8a; color: white;
+      box-shadow: 0 0 0 2px #5f8aff, 0 6px 12px rgba(60, 120, 255, 0.3);
+    }
+    .mode-group input[type="radio"] {
+      appearance: none; width: 16px; height: 16px; border-radius: 50%;
+      border: 2px solid #5f7fb0; background: #0a0f18;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: 0.1s; cursor: pointer;
+    }
+    .mode-group input[type="radio"]:checked {
+      border-color: #a0c8ff; background: #a0c8ff;
+      box-shadow: inset 0 0 0 4px #1a2236;
+    }
+    .extra-options {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+      gap: 12px; padding: 6px 12px; background: #0e131f;
+      border-radius: 100px; border: 1px solid #263048;
+    }
+    .extra-options select,
+    .extra-options input[type="number"] {
+      background: #1a2236; border: 1px solid #334a6b; color: white;
+      font-weight: 600; padding: 8px 14px; border-radius: 40px;
+      font-size: 0.9rem; outline: none; cursor: pointer;
+      transition: 0.15s; text-align: center;
+    }
+    .extra-options select { width: 110px; }
+    .extra-options input[type="number"] {
+      width: 95px; cursor: text; -moz-appearance: textfield;
+    }
+    .extra-options input[type="number"]::-webkit-outer-spin-button,
+    .extra-options input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none; margin: 0;
+    }
+    .extra-options select:hover,
+    .extra-options input[type="number"]:hover { border-color: #5f8aff; }
+    .extra-options input[type="number"]:focus {
+      border-color: #8ab4ff; box-shadow: 0 0 0 2px #3f7eff40;
+    }
+    .arena {
+      display: flex; flex-direction: column; align-items: center;
+      margin: 12px 0 20px;
+    }
+    .play-again-btn {
+      width: 100%; max-width: 480px;
+      padding: 16px 24px;
+      font-size: 1.15rem; font-weight: 800; letter-spacing: 0.5px;
+      background: linear-gradient(135deg, #27b56b, #146b3c);
+      border: 1px solid #58e39b; border-radius: 60px; color: white;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 8px 0 #0a3a20, 0 12px 22px -6px #000000a0,
+                  inset 0 2px 12px rgba(160, 255, 200, 0.3);
+      cursor: pointer;
+      transition: transform 0.06s ease, box-shadow 0.06s ease, background 0.06s;
+      margin-bottom: 18px;
+      animation: playAgainIn 0.35s cubic-bezier(0.2, 1.2, 0.4, 1);
+    }
+    .play-again-btn:hover { background: linear-gradient(135deg, #2fce7a, #18804a); }
+    .play-again-btn:active {
+      transform: translateY(6px);
+      box-shadow: 0 2px 0 #0a3a20, 0 8px 16px -6px #000000c0,
+                  inset 0 2px 16px #b0ffd0;
+    }
+    .play-again-btn.hidden { display: none; }
+    @keyframes playAgainIn {
+      0% { opacity: 0; transform: translateY(-14px) scale(0.9); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .click-btn {
+      width: 100%; max-width: 480px; padding: 55px 20px;
+      font-size: 2.2rem; font-weight: 800; letter-spacing: 1px;
+      background: linear-gradient(135deg, #3456b0, #1f2c5a);
+      border: 1px solid #6a8bdf; border-radius: 120px; color: white;
+      text-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 16px 0 #0b0f18, 0 20px 30px -8px #00000080,
+                  inset 0 2px 15px rgba(255, 255, 255, 0.2);
+      cursor: pointer;
+      transition: transform 0.04s cubic-bezier(0.2, 0.9, 0.4, 1),
+                  box-shadow 0.04s, background 0.04s;
+      touch-action: none;
+      user-select: none; -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      position: relative; margin-bottom: 16px;
+    }
+    .click-btn:active,
+    .click-btn.pressed {
+      transform: translateY(10px);
+      box-shadow: 0 6px 0 #0b0f18, 0 16px 25px -6px #000000c0,
+                  inset 0 2px 20px #a0c8ff;
+      background: linear-gradient(135deg, #4a6fd0, #283a6e);
+    }
+    .click-btn:disabled {
+      opacity: 0.75; transform: translateY(8px);
+      box-shadow: 0 8px 0 #0b0f18, 0 12px 20px -8px black;
+      background: #2a3348; border-color: #4b5f80;
+      pointer-events: none; filter: grayscale(0.35);
+    }
+    .stats-bar {
+      display: flex; flex-wrap: wrap; justify-content: center;
+      gap: 20px 28px; background: #0b101c; padding: 16px 24px;
+      border-radius: 60px; border: 1px solid #253049;
+      width: fit-content; margin: 0 auto 20px;
+    }
+    .stat-item {
+      display: flex; align-items: baseline; gap: 8px;
+      color: #b0c5e5; font-weight: 500; font-size: 1rem;
+    }
+    .stat-value {
+      font-size: 1.8rem; font-weight: 800; color: white;
+      font-variant-numeric: tabular-nums; min-width: 2.6rem;
+      text-align: center; text-shadow: 0 0 12px #3f7eff;
+    }
+    .goal-remaining {
+      color: #ffd966; font-weight: 700; font-size: 1rem;
+      background: #1e2a44; padding: 4px 14px; border-radius: 40px;
+    }
+    .avg-panel {
+      display: flex; align-items: center; justify-content: center;
+      gap: 12px; margin: 0 auto 18px; padding: 10px 22px;
+      background: #101a2e; border-radius: 60px;
+      border: 1px solid #2f4468; width: fit-content;
+    }
+    .avg-panel .label { color: #8fa3c9; font-size: 0.95rem; font-weight: 500; }
+    .avg-panel .value {
+      color: #a0d8ff; font-size: 1.5rem; font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 0 10px #4a9eff;
+      min-width: 100px; text-align: center;
+    }
+    .leaderboard-section {
+      margin-top: 28px; background: #0d121fdd; border-radius: 32px;
+      padding: 18px 16px 12px; border: 1px solid #2a3a58;
+      box-shadow: inset 0 2px 8px #00000030;
+    }
+    .leaderboard-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 0 12px 12px; border-bottom: 1px solid #25314b;
+      margin-bottom: 8px; flex-wrap: wrap; gap: 8px;
+    }
+    .leaderboard-header h2 {
+      color: #c6d9ff; font-size: 1.3rem; font-weight: 600;
+    }
+    .leaderboard-tools {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .sort-toggle {
+      display: flex; background: #0b101c; border-radius: 40px;
+      padding: 3px; border: 1px solid #2a3a58;
+    }
+    .sort-toggle button {
+      background: transparent; border: none; color: #7f93b5;
+      padding: 6px 14px; border-radius: 40px; font-weight: 600;
+      font-size: 0.78rem; cursor: pointer; transition: 0.15s;
+    }
+    .sort-toggle button.active {
+      background: #2f4b8a; color: white;
+      box-shadow: 0 2px 8px rgba(60,120,255,0.35);
+    }
+    .sort-toggle button:not(.active):hover { color: #c6d9ff; }
+    .refresh-btn {
+      background: #1f2b44; border: 1px solid #3c527c; color: #9ab9f0;
+      padding: 8px 16px; border-radius: 40px; font-weight: 600;
+      font-size: 0.8rem; cursor: pointer; transition: 0.15s;
+    }
+    .refresh-btn:hover { background: #2e3f61; color: white; }
+    .refresh-btn:disabled { opacity: 0.5; cursor: wait; }
+    .leaderboard-list {
+      list-style: none; display: flex; flex-direction: column;
+      gap: 4px; max-height: 320px; overflow-y: auto; padding-right: 6px;
+    }
+    .leaderboard-list li {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #141b2b; padding: 10px 18px; border-radius: 40px;
+      font-weight: 500; color: #d0def5; border: 1px solid #222f47;
+      font-size: 0.95rem;
+    }
+    .leaderboard-list li.you {
+      background: #2a3d68; border-color: #6e9aff; color: white;
+      box-shadow: 0 0 10px #3f7eff40;
+    }
+    .leaderboard-list .rank {
+      font-weight: 800; color: #ffd966; margin-right: 12px;
+      min-width: 34px; text-align: right;
+    }
+    .leaderboard-list .name {
+      flex: 1; font-weight: 600; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis; margin-right: 12px;
+    }
+    .leaderboard-list .avg-badge {
+      font-weight: 800; color: #a0d8ff; background: #0b101c;
+      padding: 4px 14px; border-radius: 30px; font-size: 1rem;
+      font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    .leaderboard-list .avg-badge.gold { color: #ffd966; text-shadow: 0 0 8px #ffb70080; }
+    .leaderboard-list .score-small {
+      font-size: 0.72rem; color: #7a90b5; font-weight: 500;
+      margin-left: 8px; white-space: nowrap;
+    }
+    .empty-leaderboard {
+      color: #6e80a3; text-align: center; padding: 30px 10px;
+      font-style: italic; background: #0f1624; border-radius: 40px;
+    }
+    .loading {
+      color: #8fa3c9; text-align: center; padding: 30px 10px;
+      background: #0f1624; border-radius: 40px;
+    }
+    .result-message {
+      text-align: center; font-weight: 600; color: #b7e1ff;
+      min-height: 28px; margin: 10px auto 0; font-size: 1rem;
+      background: #0b1220b0; padding: 6px 16px; border-radius: 40px;
+      display: inline-block; transition: 0.2s;
+    }
+    .leaderboard-list::-webkit-scrollbar { width: 6px; }
+    .leaderboard-list::-webkit-scrollbar-track {
+      background: #0b101c; border-radius: 10px;
+    }
+    .leaderboard-list::-webkit-scrollbar-thumb {
+      background: #3f5680; border-radius: 10px;
+    }
+    .flex-center { display: flex; justify-content: center; margin-top: 8px; }
+    .hidden { display: none; }
+    .input-group { display: flex; align-items: center; gap: 6px; }
+    .input-group span { color: #8fa3c9; font-size: 0.85rem; font-weight: 500; }
+    .hint { font-size: 0.7rem; color: #6f87b0; margin-left: 4px; }
+
+    .click-pop {
+      position: fixed; pointer-events: none; z-index: 9999;
+      font-weight: 900; font-size: 1.6rem; color: #a0d8ff;
+      text-shadow: 0 0 12px #4a9eff, 0 2px 4px black;
+      animation: popUp 0.55s ease-out forwards;
+      transform: translate(-50%, -50%);
+    }
+    @keyframes popUp {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.7); }
+      100% { opacity: 0; transform: translate(-50%, -140%) scale(1.4); }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <h1>⚡ CLICK FRENZY</h1>
+    <div class="subhead">fastest fingers win — global leaderboard</div>
+
+    <div class="name-row">
+      <label for="playerName">Your name:</label>
+      <input type="text" id="playerName" maxlength="18" placeholder="enter your name…" autocomplete="off" spellcheck="false">
+      <span class="badge" id="nameBadge">anonymous</span>
+    </div>
+
+    <div class="config-panel">
+      <div class="mode-group">
+        <label><input type="radio" name="mode" value="time" checked> ⏱️ Time</label>
+        <label><input type="radio" name="mode" value="clicks"> 🎯 Clicks</label>
+      </div>
+      <div class="extra-options">
+        <div id="timeOptions" class="input-group">
+          <select id="timeSelect">
+            <option value="5">5 s</option>
+            <option value="10" selected>10 s</option>
+            <option value="20">20 s</option>
+            <option value="30">30 s</option>
+            <option value="custom">Custom</option>
+          </select>
+          <input type="number" id="timeCustom" min="1" max="300" step="1" value="10" placeholder="sec" style="display: none;">
+          <span id="timeUnit" style="display: none;">s</span>
+        </div>
+        <div id="clicksOptions" class="input-group" style="display: none;">
+          <select id="clickSelect">
+            <option value="10">10</option>
+            <option value="20">20</option>
+            <option value="50" selected>50</option>
+            <option value="100">100</option>
+            <option value="200">200</option>
+            <option value="custom">Custom</option>
+          </select>
+          <input type="number" id="clickCustom" min="10" max="10000" step="1" value="50" placeholder="clicks" style="display: none;">
+          <span id="clickUnit" class="hint">min 10</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="arena">
+      <button class="play-again-btn hidden" id="playAgainBtn" type="button">🔁 PLAY AGAIN</button>
+      <button class="click-btn" id="clickButton" type="button">CLICK!</button>
+    </div>
+
+    <div class="stats-bar">
+      <div class="stat-item"><span>⚡</span> <span class="stat-value" id="scoreDisplay">0</span></div>
+      <div class="stat-item"><span>⏳</span> <span id="timeOrProgress">10.0s</span></div>
+      <div id="goalHint" class="goal-remaining hidden">0 left</div>
+    </div>
+
+    <div class="avg-panel">
+      <span class="label">⏱️ avg between clicks</span>
+      <span class="value" id="avgDisplay">—</span>
+    </div>
+
+    <div class="flex-center">
+      <div id="messageBox" class="result-message hidden">💪 go!</div>
+    </div>
+
+    <div class="leaderboard-section">
+      <div class="leaderboard-header">
+        <h2>🌍 GLOBAL FASTEST CLICKERS</h2>
+        <div class="leaderboard-tools">
+          <div class="sort-toggle" id="sortToggle">
+            <button data-sort="avg" class="active" type="button">⚡ Fastest</button>
+            <button data-sort="score" type="button"># Clicks</button>
+          </div>
+          <button class="refresh-btn" id="refreshBtn" type="button">⟳</button>
+        </div>
+      </div>
+      <ul class="leaderboard-list" id="leaderboardList">
+        <li class="loading">⏳ loading global scores…</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Firebase SDK (compat build = no bundler needed) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <script>
+    (function() {
+      // ============================================================
+      // 🔥 FIREBASE CONFIG — REPLACE THESE WITH YOUR OWN VALUES
+      // ============================================================
+      // Get these from: Firebase Console → Project Settings → Your apps
+      // (see setup instructions below the code)
+      // ============================================================
+      const firebaseConfig = {
+        apiKey: "AIzaSyDzJQeMOfXarw5sfCjs9cPc1cRs8J_wo6M",
+        authDomain: "games-f4f3f.firebaseapp.com",
+        databaseURL: "https://games-f4f3f-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "games-f4f3f",
+        storageBucket: "games-f4f3f.firebasestorage.app",
+        messagingSenderId: "807641306083",
+        appId: "1:807641306083:web:22e32748619f31aa9d46d6"
+      };
+
+      // Initialize Firebase
+      let db = null;
+      let firebaseReady = false;
+      try {
+        firebase.initializeApp(firebaseConfig);
+        db = firebase.firestore();
+        firebaseReady = true;
+      } catch (e) {
+        console.warn('Firebase init failed:', e);
+      }
+
+      const COLLECTION = 'leaderboard';
+      const LEADERBOARD_KEY = 'clickFrenzy_local_cache_v4';
+      const NAME_KEY = 'clickFrenzy_player_name_v1';
+
+      const DEFAULT_LEADERBOARD = [
+        { name: '⚡Speedy',    score: 187, mode: 'time_10', avg: 41 },
+        { name: 'ClickQueen',  score: 165, mode: 'time_10', avg: 52 },
+        { name: 'TurboFinger', score: 142, mode: 'time_10', avg: 63 },
+        { name: 'Nyx',         score: 128, mode: 'time_10', avg: 71 },
+        { name: 'Blaze',       score: 112, mode: 'time_10', avg: 84 },
+        { name: 'Pixel',       score: 95,  mode: 'time_10', avg: 99 },
+        { name: 'ZenClick',    score: 78,  mode: 'time_10', avg: 122 },
+      ];
+
+      // ---------- state ----------
+      let leaderboard = [];
+      let currentMode = 'time';
+      let timeLimit = 10;
+      let clickGoal = 50;
+      let clicks = 0;
+      let timerInterval = null;
+      let startTime = 0;
+      let gameActive = false;
+      let gameFinished = false;
+      let userScore = 0;
+      let clickTimestamps = [];
+      let sortMode = 'avg';
+      let playerName = '';
+      let isSaving = false;
+
+      const MIN_CLICKS = 10;
+
+      // DOM
+      const clickBtn = document.getElementById('clickButton');
+      const playAgainBtn = document.getElementById('playAgainBtn');
+      const scoreDisplay = document.getElementById('scoreDisplay');
+      const timeOrProgress = document.getElementById('timeOrProgress');
+      const goalHint = document.getElementById('goalHint');
+      const avgDisplay = document.getElementById('avgDisplay');
+      const messageBox = document.getElementById('messageBox');
+      const leaderboardList = document.getElementById('leaderboardList');
+      const refreshBtn = document.getElementById('refreshBtn');
+      const sortToggle = document.getElementById('sortToggle');
+      const playerNameInput = document.getElementById('playerName');
+      const nameBadge = document.getElementById('nameBadge');
+      const modeRadios = document.querySelectorAll('input[name="mode"]');
+      const timeSelect = document.getElementById('timeSelect');
+      const timeCustom = document.getElementById('timeCustom');
+      const timeUnit = document.getElementById('timeUnit');
+      const timeOptionsDiv = document.getElementById('timeOptions');
+      const clickSelect = document.getElementById('clickSelect');
+      const clickCustom = document.getElementById('clickCustom');
+      const clicksOptionsDiv = document.getElementById('clicksOptions');
+      const clickUnit = document.getElementById('clickUnit');
+
+      // ---------- name ----------
+      function normalizeName(raw) { return (raw || '').trim().replace(/\s+/g, ' '); }
+      function nameKey(raw) { return normalizeName(raw).toLowerCase(); }
+      function displayName(raw) { return normalizeName(raw); }
+
+      function loadName() {
+        try {
+          const stored = localStorage.getItem(NAME_KEY);
+          if (stored) { playerName = stored; playerNameInput.value = stored; }
+        } catch (e) {}
+        updateNameBadge();
+      }
+      function saveName(name) {
+        try { localStorage.setItem(NAME_KEY, name); } catch (e) {}
+      }
+      function updateNameBadge() {
+        const norm = displayName(playerName);
+        if (!norm) {
+          nameBadge.textContent = 'anonymous';
+          nameBadge.classList.remove('warn');
+        } else {
+          nameBadge.textContent = `as ${norm}`;
+          nameBadge.classList.remove('warn');
+        }
+      }
+
+      // ---------- local cache ----------
+      function saveLocalCache() {
+        try { localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(leaderboard)); } catch (e) {}
+      }
+      function loadLocalCache() {
+        try {
+          const stored = localStorage.getItem(LEADERBOARD_KEY);
+          if (stored) {
+            const parsed = JSON.parse(stored);
+            if (Array.isArray(parsed)) return parsed;
+          }
+        } catch (e) {}
+        return null;
+      }
+
+      function setListStatus(text) {
+        if (!leaderboardList) return;
+        leaderboardList.innerHTML = `<li class="loading">${text}</li>`;
+      }
+
+      // ---------- FIREBASE: load entire leaderboard ----------
+      async function loadGlobalLeaderboard() {
+        refreshBtn.disabled = true;
+        if (!firebaseReady) {
+          // Firebase not configured — fall back to local cache / seed
+          const cached = loadLocalCache();
+          leaderboard = cached && cached.length ? cached : [...DEFAULT_LEADERBOARD];
+          renderLeaderboard();
+          refreshBtn.disabled = false;
+          return;
+        }
+        setListStatus('⏳ loading global scores…');
+        try {
+          const snap = await db.collection(COLLECTION).get();
+          const entries = [];
+          snap.forEach(doc => {
+            const d = doc.data();
+            entries.push({
+              name: d.name,
+              score: d.score,
+              avg: (d.avg == null || isNaN(d.avg)) ? null : d.avg,
+              mode: d.mode || '',
+              id: doc.id
+            });
+          });
+          leaderboard = entries;
+          saveLocalCache();
+          renderLeaderboard();
+        } catch (err) {
+          console.warn('Firestore load failed, using local cache:', err);
+          const cached = loadLocalCache();
+          leaderboard = cached && cached.length ? cached : [...DEFAULT_LEADERBOARD];
+          renderLeaderboard();
+        }
+        refreshBtn.disabled = false;
+      }
+
+      // ---------- FIREBASE: save one score ----------
+      // Document ID = lowercased, sanitized name → enforces one row per name
+      // across ALL devices, automatically.
+      async function saveScoreToGlobal(name, score, modeLabel, avgMs) {
+        if (isSaving) return;
+        isSaving = true;
+        refreshBtn.disabled = true;
+
+        const key = nameKey(name);
+        const display = displayName(name);
+        const avgRounded = (avgMs == null || isNaN(avgMs)) ? null : Math.round(avgMs);
+
+        // Optimistically update local copy for snappy UI
+        applyScoreLocally(display, score, modeLabel, avgRounded);
+        saveLocalCache();
+        renderLeaderboard();
+
+        if (!firebaseReady) {
+          isSaving = false;
+          refreshBtn.disabled = false;
+          return;
+        }
+
+        try {
+          // Use a deterministic doc ID so the same name always maps to one row
+          const docId = encodeDocId(key);
+          const docRef = db.collection(COLLECTION).doc(docId);
+          const existing = await docRef.get();
+
+          let shouldWrite = true;
+          if (existing.exists) {
+            const ex = existing.data();
+            const exAvg = (ex.avg == null || isNaN(ex.avg)) ? Infinity : ex.avg;
+            const newAvg = (avgRounded == null) ? Infinity : avgRounded;
+            if (newAvg !== exAvg) shouldWrite = newAvg < exAvg;
+            else shouldWrite = score > ex.score;
+          }
+
+          if (shouldWrite) {
+            await docRef.set({
+              name: display,
+              score,
+              avg: avgRounded,
+              mode: modeLabel,
+              updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+          } else {
+            // Keep best stats, but refresh displayed capitalization
+            await docRef.update({ name: display });
+          }
+        } catch (err) {
+          console.warn('Firestore save failed:', err);
+          messageBox.textContent += '  ·  (saved locally — will sync later)';
+        }
+
+        isSaving = false;
+        refreshBtn.disabled = false;
+      }
+
+      // Sanitize a name into a safe Firestore document ID.
+      // Lowercased, keeps letters/digits, replaces everything else with "-".
+      function encodeDocId(key) {
+        const safe = key.replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+        return safe || 'anon-' + Math.random().toString(36).slice(2, 8);
+      }
+
+      function applyScoreLocally(name, score, modeLabel, avgRounded) {
+        const key = nameKey(name);
+        const idx = leaderboard.findIndex(e => nameKey(e.name) === key);
+        if (idx === -1) {
+          leaderboard.push({ name, score, mode: modeLabel, avg: avgRounded });
+        } else {
+          const ex = leaderboard[idx];
+          const exAvg = (ex.avg == null || isNaN(ex.avg)) ? Infinity : ex.avg;
+          const newAvg = (avgRounded == null) ? Infinity : avgRounded;
+          let better;
+          if (newAvg !== exAvg) better = newAvg < exAvg;
+          else better = score > ex.score;
+          if (better) leaderboard[idx] = { name, score, mode: modeLabel, avg: avgRounded };
+          else ex.name = name;
+        }
+      }
+
+      // ---------- render ----------
+      function getSortedEntries() {
+        const copy = [...leaderboard];
+        if (sortMode === 'avg') {
+          copy.sort((a, b) => {
+            const aAvg = (a.avg == null || isNaN(a.avg)) ? Infinity : a.avg;
+            const bAvg = (b.avg == null || isNaN(b.avg)) ? Infinity : b.avg;
+            if (aAvg !== bAvg) return aAvg - bAvg;
+            return b.score - a.score;
+          });
+        } else {
+          copy.sort((a, b) => {
+            if (b.score !== a.score) return b.score - a.score;
+            const aAvg = (a.avg == null || isNaN(a.avg)) ? Infinity : a.avg;
+            const bAvg = (b.avg == null || isNaN(b.avg)) ? Infinity : b.avg;
+            return aAvg - bAvg;
+          });
+        }
+        return copy;
+      }
+
+      function renderLeaderboard() {
+        if (!leaderboardList) return;
+        const sorted = getSortedEntries();
+        if (!sorted.length) {
+          leaderboardList.innerHTML = '<li class="empty-leaderboard">✨ no scores yet — be the first!</li>';
+          return;
+        }
+        const myKey = nameKey(playerName);
+        let html = '';
+        sorted.forEach((entry, index) => {
+          const isYou = myKey && nameKey(entry.name) === myKey;
+          const avgVal = (entry.avg == null || isNaN(entry.avg)) ? null : entry.avg;
+          const avgText = avgVal !== null
+            ? (avgVal < 1000 ? `${avgVal} ms` : `${(avgVal/1000).toFixed(2)} s`)
+            : '—';
+          const avgClass = (sortMode === 'avg' && index === 0 && avgVal !== null) ? ' gold' : '';
+          html += `<li class="${isYou ? 'you' : ''}">
+            <span class="rank">#${index + 1}</span>
+            <span class="name">${escapeHtml(entry.name)}${isYou ? ' (you)' : ''}</span>
+            <span class="avg-badge${avgClass}">${avgText}</span>
+            <span class="score-small">${entry.score} clicks</span>
+          </li>`;
+        });
+        leaderboardList.innerHTML = html;
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, c => ({
+          '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+        }[c]));
+      }
+
+      // ---------- config ----------
+      function getCurrentTimeLimit() {
+        if (timeSelect.value === 'custom') {
+          let val = parseInt(timeCustom.value, 10);
+          if (isNaN(val) || val < 1) val = 10;
+          if (val > 300) val = 300;
+          return val;
+        }
+        return parseInt(timeSelect.value, 10);
+      }
+      function getCurrentClickGoal() {
+        let val;
+        if (clickSelect.value === 'custom') {
+          val = parseInt(clickCustom.value, 10);
+          if (isNaN(val)) val = MIN_CLICKS;
+        } else {
+          val = parseInt(clickSelect.value, 10);
+        }
+        if (val < MIN_CLICKS) val = MIN_CLICKS;
+        if (val > 10000) val = 10000;
+        return val;
+      }
+
+      // ---------- average ----------
+      function computeAverageGap() {
+        if (clickTimestamps.length < 2) return null;
+        const gaps = clickTimestamps.length - 1;
+        const span = clickTimestamps[clickTimestamps.length - 1] - clickTimestamps[0];
+        return span / gaps;
+      }
+      function updateAvgDisplay() {
+        const avg = computeAverageGap();
+        if (avg === null) {
+          avgDisplay.textContent = '—';
+        } else {
+          avgDisplay.textContent = avg < 1000
+            ? `${avg.toFixed(1)} ms`
+            : `${(avg / 1000).toFixed(2)} s`;
+        }
+      }
+
+      // ---------- Play Again ----------
+      function showPlayAgain() { playAgainBtn.classList.remove('hidden'); }
+      function hidePlayAgain() { playAgainBtn.classList.add('hidden'); }
+
+      // ---------- game state ----------
+      function resetGameState() {
+        if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+        gameActive = false;
+        gameFinished = false;
+        clicks = 0;
+        userScore = 0;
+        clickTimestamps = [];
+        scoreDisplay.textContent = '0';
+        avgDisplay.textContent = '—';
+        clickBtn.disabled = false;
+        clickBtn.textContent = 'CLICK!';
+        goalHint.classList.add('hidden');
+        messageBox.classList.add('hidden');
+        messageBox.textContent = '';
+        hidePlayAgain();
+
+        if (currentMode === 'time') {
+          timeLimit = getCurrentTimeLimit();
+          timeOrProgress.textContent = timeLimit.toFixed(1) + 's';
+        } else {
+          clickGoal = getCurrentClickGoal();
+          timeOrProgress.textContent = `0 / ${clickGoal}`;
+          goalHint.textContent = `${clickGoal} left`;
+          goalHint.classList.remove('hidden');
+        }
+      }
+
+      function startGame() {
+        if (gameActive) return;
+        resetGameState();
+        gameActive = true;
+        gameFinished = false;
+        clicks = 0;
+        clickTimestamps = [];
+        scoreDisplay.textContent = '0';
+        avgDisplay.textContent = '—';
+        hidePlayAgain();
+
+        if (currentMode === 'time') {
+          timeLimit = getCurrentTimeLimit();
+          timeOrProgress.textContent = timeLimit.toFixed(1) + 's';
+          startTime = performance.now();
+          clickBtn.disabled = false;
+          clickBtn.textContent = 'CLICK FAST!';
+          timerInterval = setInterval(() => {
+            const elapsed = (performance.now() - startTime) / 1000;
+            const remaining = Math.max(0, timeLimit - elapsed);
+            timeOrProgress.textContent = remaining.toFixed(1) + 's';
+            if (remaining <= 0) endGame('time');
+          }, 50);
+        } else {
+          clickGoal = getCurrentClickGoal();
+          timeOrProgress.textContent = `0 / ${clickGoal}`;
+          goalHint.textContent = `${clickGoal} left`;
+          goalHint.classList.remove('hidden');
+          clickBtn.disabled = false;
+          clickBtn.textContent = 'CLICK!';
+          startTime = performance.now();
+        }
+      }
+
+      function registerClick(clientX, clientY) {
+        if (!gameActive) {
+          if (gameFinished) return;
+          startGame();
+        }
+        if (!gameActive) return;
+
+        clicks++;
+        clickTimestamps.push(performance.now());
+        scoreDisplay.textContent = clicks;
+
+        if (currentMode === 'clicks') {
+          const remaining = Math.max(0, clickGoal - clicks);
+          timeOrProgress.textContent = `${clicks} / ${clickGoal}`;
+          goalHint.textContent = `${remaining} left`;
+          if (clicks >= clickGoal) endGame('clicks');
+        }
+
+        updateAvgDisplay();
+        if (clientX != null && clientY != null) spawnPop(clientX, clientY);
+      }
+
+      function spawnPop(x, y) {
+        const el = document.createElement('div');
+        el.className = 'click-pop';
+        el.textContent = '+1';
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 600);
+      }
+
+      function endGame(reason) {
+        if (!gameActive) return;
+        gameActive = false;
+        gameFinished = true;
+        if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+
+        const avgMs = computeAverageGap();
+        let modeLabel = '';
+        if (reason === 'time') {
+          modeLabel = `time_${timeLimit}`;
+          userScore = clicks;
+          messageBox.textContent = `⏰ TIME'S UP! ${clicks} clicks in ${timeLimit}s — avg gap ${avgMs ? avgMs.toFixed(0) : '—'} ms`;
+        } else {
+          const totalTime = (performance.now() - startTime) / 1000;
+          modeLabel = `clicks_${clickGoal}`;
+          userScore = clicks;
+          messageBox.textContent = `🎯 GOAL! ${clicks} clicks in ${totalTime.toFixed(1)}s — avg gap ${avgMs ? avgMs.toFixed(0) : '—'} ms`;
+        }
+
+        messageBox.classList.remove('hidden');
+        clickBtn.disabled = true;
+        clickBtn.textContent = 'FINISHED';
+        updateAvgDisplay();
+        showPlayAgain();
+
+        const norm = displayName(playerName);
+        if (!norm) {
+          messageBox.textContent += '  ·  (add your name to save your score!)';
+          nameBadge.classList.add('warn');
+          nameBadge.textContent = 'no name — not saved';
+          setTimeout(() => updateNameBadge(), 2500);
+        } else if (userScore > 0 && avgMs !== null) {
+          saveScoreToGlobal(norm, userScore, modeLabel, avgMs);
+        }
+      }
+
+      // ---------- mode & option UI ----------
+      function setMode(mode) {
+        currentMode = mode;
+        if (mode === 'time') {
+          timeOptionsDiv.style.display = 'flex';
+          clicksOptionsDiv.style.display = 'none';
+        } else {
+          timeOptionsDiv.style.display = 'none';
+          clicksOptionsDiv.style.display = 'flex';
+        }
+        if (gameActive) {
+          if (timerInterval) clearInterval(timerInterval);
+          gameActive = false;
+        }
+        resetGameState();
+      }
+
+      function handleTimeSelectChange() {
+        if (timeSelect.value === 'custom') {
+          timeCustom.style.display = 'inline-block';
+          timeUnit.style.display = 'inline';
+          timeCustom.value = timeLimit;
+        } else {
+          timeCustom.style.display = 'none';
+          timeUnit.style.display = 'none';
+          timeLimit = parseInt(timeSelect.value, 10);
+        }
+        if (gameActive) { if (timerInterval) clearInterval(timerInterval); gameActive = false; }
+        resetGameState();
+      }
+      function handleClickSelectChange() {
+        if (clickSelect.value === 'custom') {
+          clickCustom.style.display = 'inline-block';
+          clickUnit.style.display = 'inline';
+          clickCustom.value = Math.max(MIN_CLICKS, clickGoal);
+        } else {
+          clickCustom.style.display = 'none';
+          clickUnit.style.display = 'none';
+          clickGoal = parseInt(clickSelect.value, 10);
+        }
+        if (gameActive) { if (timerInterval) clearInterval(timerInterval); gameActive = false; }
+        resetGameState();
+      }
+      function handleCustomTimeChange() {
+        let val = parseInt(timeCustom.value, 10);
+        if (isNaN(val) || val < 1) val = 10;
+        if (val > 300) val = 300;
+        timeCustom.value = val;
+        timeLimit = val;
+        if (!gameActive) resetGameState();
+      }
+      function handleCustomClickChange() {
+        let val = parseInt(clickCustom.value, 10);
+        if (isNaN(val) || val < MIN_CLICKS) val = MIN_CLICKS;
+        if (val > 10000) val = 10000;
+        clickCustom.value = val;
+        clickGoal = val;
+        if (!gameActive) resetGameState();
+      }
+
+      // ---------- multi-touch ----------
+      let touchIds = new Set();
+      let lastMousePointerTime = 0;
+
+      function handlePointerDown(e) {
+        if (e.pointerType === 'touch') return;
+        e.preventDefault();
+        const now = performance.now();
+        if (now - lastMousePointerTime < 30) return;
+        lastMousePointerTime = now;
+        registerClick(e.clientX, e.clientY);
+      }
+      function handleTouchStart(e) {
+        e.preventDefault();
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const touch = e.changedTouches[i];
+          if (!touchIds.has(touch.identifier)) {
+            touchIds.add(touch.identifier);
+            const rect = clickBtn.getBoundingClientRect();
+            const inside = touch.clientX >= rect.left && touch.clientX <= rect.right &&
+                           touch.clientY >= rect.top && touch.clientY <= rect.bottom;
+            if (inside) registerClick(touch.clientX, touch.clientY);
+          }
+        }
+      }
+      function handleTouchEnd(e) {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          touchIds.delete(e.changedTouches[i].identifier);
+        }
+      }
+
+      // ---------- init ----------
+      function init() {
+        loadName();
+
+        playerNameInput.addEventListener('input', () => {
+          playerName = playerNameInput.value;
+          updateNameBadge();
+          renderLeaderboard();
+        });
+        playerNameInput.addEventListener('change', () => {
+          const norm = displayName(playerNameInput.value);
+          playerNameInput.value = norm;
+          playerName = norm;
+          saveName(norm);
+          updateNameBadge();
+          renderLeaderboard();
+        });
+        playerNameInput.addEventListener('blur', () => {
+          const norm = displayName(playerNameInput.value);
+          playerNameInput.value = norm;
+          playerName = norm;
+          saveName(norm);
+          updateNameBadge();
+          renderLeaderboard();
+        });
+
+        modeRadios.forEach(radio => {
+          radio.addEventListener('change', (e) => {
+            if (e.target.checked) setMode(e.target.value);
+          });
+        });
+
+        timeSelect.addEventListener('change', handleTimeSelectChange);
+        timeCustom.addEventListener('input', handleCustomTimeChange);
+        clickSelect.addEventListener('change', handleClickSelectChange);
+        clickCustom.addEventListener('input', handleCustomClickChange);
+
+        clickBtn.addEventListener('pointerdown', handlePointerDown);
+        clickBtn.addEventListener('touchstart', handleTouchStart, { passive: false });
+        clickBtn.addEventListener('touchend', handleTouchEnd, { passive: true });
+        clickBtn.addEventListener('touchcancel', handleTouchEnd, { passive: true });
+
+        if (!window.PointerEvent && !('ontouchstart' in window)) {
+          clickBtn.addEventListener('click', (e) => registerClick(e.clientX, e.clientY));
+        }
+
+        playAgainBtn.addEventListener('click', () => {
+          if (gameActive) return;
+          resetGameState();
+        });
+
+        refreshBtn.addEventListener('click', () => loadGlobalLeaderboard());
+
+        sortToggle.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-sort]');
+          if (!btn) return;
+          const newSort = btn.dataset.sort;
+          if (newSort === sortMode) return;
+          sortMode = newSort;
+          sortToggle.querySelectorAll('button').forEach(b => {
+            b.classList.toggle('active', b.dataset.sort === sortMode);
+          });
+          renderLeaderboard();
+        });
+
+        setMode('time');
+        timeSelect.value = '10';
+        timeCustom.style.display = 'none';
+        timeUnit.style.display = 'none';
+        clickSelect.value = '50';
+        clickCustom.style.display = 'none';
+        clickUnit.style.display = 'none';
+        clickGoal = Math.max(MIN_CLICKS, clickGoal);
+        resetGameState();
+
+        loadGlobalLeaderboard();
+
+        // Refresh every 20s while idle so you see other players' new scores
+        setInterval(() => {
+          if (!gameActive && !isSaving) loadGlobalLeaderboard();
+        }, 20000);
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
