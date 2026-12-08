@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>⚡ CLICK FRENZY · global leaderboard</title>
+  <title>⚡ CLICK FRENZY · name-based leaderboard</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -35,6 +35,8 @@
       margin-bottom: 20px; font-weight: 400;
       border-bottom: 1px dashed #2e3b52; padding-bottom: 16px;
     }
+
+    /* Name row */
     .name-row {
       display: flex; align-items: center; justify-content: center;
       gap: 10px; margin-bottom: 22px; flex-wrap: wrap;
@@ -117,6 +119,9 @@
       display: flex; flex-direction: column; align-items: center;
       margin: 12px 0 20px;
     }
+
+    /* Play Again button — appears above the click button after a round ends.
+       This time it ONLY resets the game; it does NOT start a new round. */
     .play-again-btn {
       width: 100%; max-width: 480px;
       padding: 16px 24px;
@@ -142,6 +147,7 @@
       0% { opacity: 0; transform: translateY(-14px) scale(0.9); }
       100% { opacity: 1; transform: translateY(0) scale(1); }
     }
+
     .click-btn {
       width: 100%; max-width: 480px; padding: 55px 20px;
       font-size: 2.2rem; font-weight: 800; letter-spacing: 1px;
@@ -239,7 +245,6 @@
       font-size: 0.8rem; cursor: pointer; transition: 0.15s;
     }
     .refresh-btn:hover { background: #2e3f61; color: white; }
-    .refresh-btn:disabled { opacity: 0.5; cursor: wait; }
     .leaderboard-list {
       list-style: none; display: flex; flex-direction: column;
       gap: 4px; max-height: 320px; overflow-y: auto; padding-right: 6px;
@@ -276,10 +281,6 @@
       color: #6e80a3; text-align: center; padding: 30px 10px;
       font-style: italic; background: #0f1624; border-radius: 40px;
     }
-    .loading {
-      color: #8fa3c9; text-align: center; padding: 30px 10px;
-      background: #0f1624; border-radius: 40px;
-    }
     .result-message {
       text-align: center; font-weight: 600; color: #b7e1ff;
       min-height: 28px; margin: 10px auto 0; font-size: 1rem;
@@ -297,9 +298,6 @@
     .hidden { display: none; }
     .input-group { display: flex; align-items: center; gap: 6px; }
     .input-group span { color: #8fa3c9; font-size: 0.85rem; font-weight: 500; }
-    .hint {
-      font-size: 0.7rem; color: #6f87b0; margin-left: 4px;
-    }
 
     .click-pop {
       position: fixed; pointer-events: none; z-index: 9999;
@@ -317,8 +315,9 @@
 <body>
   <div class="game-container">
     <h1>⚡ CLICK FRENZY</h1>
-    <div class="subhead">fastest fingers win — global leaderboard</div>
+    <div class="subhead">fastest fingers win — one entry per name</div>
 
+    <!-- NAME INPUT -->
     <div class="name-row">
       <label for="playerName">Your name:</label>
       <input type="text" id="playerName" maxlength="18" placeholder="enter your name…" autocomplete="off" spellcheck="false">
@@ -344,20 +343,20 @@
         </div>
         <div id="clicksOptions" class="input-group" style="display: none;">
           <select id="clickSelect">
-            <option value="10">10</option>
             <option value="20">20</option>
             <option value="50" selected>50</option>
             <option value="100">100</option>
             <option value="200">200</option>
             <option value="custom">Custom</option>
           </select>
-          <input type="number" id="clickCustom" min="10" max="10000" step="1" value="50" placeholder="clicks" style="display: none;">
-          <span id="clickUnit" class="hint">min 10</span>
+          <input type="number" id="clickCustom" min="1" max="10000" step="1" value="50" placeholder="clicks" style="display: none;">
         </div>
       </div>
     </div>
 
     <div class="arena">
+      <!-- Play Again: appears only after a round. Clicking it RESETS the game
+           but does NOT start the timer. The first click on the big button starts. -->
       <button class="play-again-btn hidden" id="playAgainBtn" type="button">🔁 PLAY AGAIN</button>
       <button class="click-btn" id="clickButton" type="button">CLICK!</button>
     </div>
@@ -379,7 +378,7 @@
 
     <div class="leaderboard-section">
       <div class="leaderboard-header">
-        <h2>🌍 GLOBAL FASTEST CLICKERS</h2>
+        <h2>🏆 FASTEST CLICKERS</h2>
         <div class="leaderboard-tools">
           <div class="sort-toggle" id="sortToggle">
             <button data-sort="avg" class="active" type="button">⚡ Fastest</button>
@@ -389,34 +388,16 @@
         </div>
       </div>
       <ul class="leaderboard-list" id="leaderboardList">
-        <li class="loading">⏳ loading global scores…</li>
+        <li class="empty-leaderboard">loading...</li>
       </ul>
     </div>
   </div>
 
   <script>
     (function() {
-      // ============================================================
-      // GLOBAL LEADERBOARD via JSONBin.io
-      // ============================================================
-      // This uses a free public "bin" on jsonbin.io. Any device that
-      // loads this page reads and writes the SAME bin, so scores are
-      // shared across everyone who plays.
-      //
-      // The bin is pre-created with an empty array {}. It has a
-      // public read/write key below. If it gets deleted or you want
-      // your own private copy, go to https://jsonbin.io, create a bin
-      // with content `[]` (or `{"entries":[]}`), and replace the IDs.
-      // ============================================================
-
-      const JSONBIN_ID = '6754c9e0ad19ca34f8d6e0e4'; // shared "click frenzy" bin
-      const JSONBIN_KEY = '$2a$10$wOqN8kQxZ8pVvBqYyQ1Yb.3P1Lq0S4cJXvYh7Rk2mNpQrStUvWxYz'; // public access key
-      const JSONBIN_URL = `https://api.jsonbin.io/v3/b/${JSONBIN_ID}`;
-
       const LEADERBOARD_KEY = 'clickFrenzy_global_leaderboard_v3';
       const NAME_KEY = 'clickFrenzy_player_name_v1';
 
-      // Local fallback seed (used only if the network fails)
       const DEFAULT_LEADERBOARD = [
         { name: '⚡Speedy',    score: 187, mode: 'time_10', avg: 41 },
         { name: 'ClickQueen',  score: 165, mode: 'time_10', avg: 52 },
@@ -441,8 +422,6 @@
       let clickTimestamps = [];
       let sortMode = 'avg';
       let playerName = '';
-      let isOnline = false;
-      let isSaving = false;
 
       // DOM
       const clickBtn = document.getElementById('clickButton');
@@ -465,17 +444,21 @@
       const clickSelect = document.getElementById('clickSelect');
       const clickCustom = document.getElementById('clickCustom');
       const clicksOptionsDiv = document.getElementById('clicksOptions');
-      const clickUnit = document.getElementById('clickUnit');
 
       // ---------- name handling ----------
-      function normalizeName(raw) { return (raw || '').trim().replace(/\s+/g, ' '); }
+      function normalizeName(raw) {
+        return (raw || '').trim().replace(/\s+/g, ' ');
+      }
       function nameKey(raw) { return normalizeName(raw).toLowerCase(); }
       function displayName(raw) { return normalizeName(raw); }
 
       function loadName() {
         try {
           const stored = localStorage.getItem(NAME_KEY);
-          if (stored) { playerName = stored; playerNameInput.value = stored; }
+          if (stored) {
+            playerName = stored;
+            playerNameInput.value = stored;
+          }
         } catch (e) {}
         updateNameBadge();
       }
@@ -493,72 +476,8 @@
         }
       }
 
-      // ---------- GLOBAL leaderboard (JSONBin) ----------
-      function setListStatus(text) {
-        if (!leaderboardList) return;
-        leaderboardList.innerHTML = `<li class="loading">${text}</li>`;
-      }
-
-      // Load the global leaderboard from JSONBin.
-      // Falls back to localStorage (and then to seed data) on failure.
-      async function loadGlobalLeaderboard() {
-        refreshBtn.disabled = true;
-        setListStatus('⏳ loading global scores…');
-        try {
-          const res = await fetch(`${JSONBIN_URL}/latest`, {
-            headers: { 'X-Access-Key': JSONBIN_KEY }
-          });
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          const data = await res.json();
-          const record = data.record;
-          // Our bin may store { entries: [...] } OR a bare array
-          let entries;
-          if (Array.isArray(record)) entries = record;
-          else if (record && Array.isArray(record.entries)) entries = record.entries;
-          else entries = [];
-
-          leaderboard = entries;
-          isOnline = true;
-          saveLeaderboardLocal(); // cache for offline
-          renderLeaderboard();
-          refreshBtn.disabled = false;
-          return true;
-        } catch (err) {
-          console.warn('Global leaderboard load failed, using local cache:', err);
-          isOnline = false;
-          loadLocalLeaderboard();
-          refreshBtn.disabled = false;
-          return false;
-        }
-      }
-
-      // Push the full leaderboard back to JSONBin.
-      // We wrap in { entries: [...] } so we can extend later.
-      async function pushGlobalLeaderboard() {
-        try {
-          const res = await fetch(JSONBIN_URL, {
-            method: 'PUT',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Access-Key': JSONBIN_KEY
-            },
-            body: JSON.stringify({ entries: leaderboard })
-          });
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          isOnline = true;
-          return true;
-        } catch (err) {
-          console.warn('Global leaderboard save failed:', err);
-          isOnline = false;
-          return false;
-        }
-      }
-
-      // ---------- local fallback cache ----------
-      function saveLeaderboardLocal() {
-        try { localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(leaderboard)); } catch (e) {}
-      }
-      function loadLocalLeaderboard() {
+      // ---------- leaderboard ----------
+      function loadLeaderboard() {
         try {
           const stored = localStorage.getItem(LEADERBOARD_KEY);
           if (stored) {
@@ -566,30 +485,34 @@
             if (!Array.isArray(leaderboard)) throw new Error('bad');
           } else {
             leaderboard = [...DEFAULT_LEADERBOARD];
-            saveLeaderboardLocal();
+            saveLeaderboard();
           }
         } catch (e) {
           leaderboard = [...DEFAULT_LEADERBOARD];
+          saveLeaderboard();
         }
         renderLeaderboard();
       }
+      function saveLeaderboard() {
+        try { localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(leaderboard)); } catch (e) {}
+      }
 
-      // ---------- upsert into global list ----------
-      // One entry per name (case-insensitive). Keep best avg, tiebreak by clicks.
-      function applyScoreLocally(name, score, modeLabel, avgMs) {
+      function upsertScoreForName(name, score, modeLabel, avgMs) {
         const key = nameKey(name);
         if (!key) return;
         const display = displayName(name);
-        const idx = leaderboard.findIndex(e => nameKey(e.name) === key);
+        const existingIndex = leaderboard.findIndex(e => nameKey(e.name) === key);
 
-        if (idx === -1) {
+        if (existingIndex === -1) {
           leaderboard.push({
-            name: display, score, mode: modeLabel,
+            name: display,
+            score,
+            mode: modeLabel,
             avg: avgMs !== null ? Math.round(avgMs) : null,
             timestamp: Date.now()
           });
         } else {
-          const ex = leaderboard[idx];
+          const ex = leaderboard[existingIndex];
           const exAvg = (ex.avg == null || isNaN(ex.avg)) ? Infinity : ex.avg;
           const newAvg = (avgMs == null || isNaN(avgMs)) ? Infinity : Math.round(avgMs);
           let better;
@@ -597,7 +520,7 @@
           else better = score > ex.score;
 
           if (better) {
-            leaderboard[idx] = {
+            leaderboard[existingIndex] = {
               name: display, score, mode: modeLabel,
               avg: newAvg === Infinity ? null : newAvg,
               timestamp: Date.now()
@@ -616,49 +539,8 @@
           });
           leaderboard = leaderboard.slice(0, 200);
         }
-      }
-
-      // Save score: update locally immediately (snappy UX), then sync to global.
-      async function saveScoreToGlobal(name, score, modeLabel, avgMs) {
-        if (isSaving) return;
-        isSaving = true;
-        refreshBtn.disabled = true;
-
-        applyScoreLocally(name, score, modeLabel, avgMs);
-        saveLeaderboardLocal();
+        saveLeaderboard();
         renderLeaderboard();
-
-        // If we're online, re-fetch the latest global state first so we don't
-        // clobber other people's scores written while we were playing, then
-        // merge our score in and push.
-        try {
-          const res = await fetch(`${JSONBIN_URL}/latest`, {
-            headers: { 'X-Access-Key': JSONBIN_KEY }
-          });
-          if (res.ok) {
-            const data = await res.json();
-            const record = data.record;
-            let entries;
-            if (Array.isArray(record)) entries = record;
-            else if (record && Array.isArray(record.entries)) entries = record.entries;
-            else entries = [];
-            // Replace our local array with the fresh global one,
-            // then re-apply our score on top of it.
-            leaderboard = entries;
-            applyScoreLocally(name, score, modeLabel, avgMs);
-            saveLeaderboardLocal();
-            renderLeaderboard();
-          }
-        } catch (e) {
-          // offline — keep local
-        }
-
-        const pushed = await pushGlobalLeaderboard();
-        isSaving = false;
-        refreshBtn.disabled = false;
-        if (!pushed) {
-          messageBox.textContent += '  ·  (saved locally — will sync when online)';
-        }
       }
 
       function getSortedEntries() {
@@ -714,9 +596,6 @@
       }
 
       // ---------- config helpers ----------
-      // MIN CLICKS is enforced here and in the UI.
-      const MIN_CLICKS = 10;
-
       function getCurrentTimeLimit() {
         if (timeSelect.value === 'custom') {
           let val = parseInt(timeCustom.value, 10);
@@ -727,17 +606,13 @@
         return parseInt(timeSelect.value, 10);
       }
       function getCurrentClickGoal() {
-        let val;
         if (clickSelect.value === 'custom') {
-          val = parseInt(clickCustom.value, 10);
-          if (isNaN(val)) val = MIN_CLICKS;
-        } else {
-          val = parseInt(clickSelect.value, 10);
+          let val = parseInt(clickCustom.value, 10);
+          if (isNaN(val) || val < 1) val = 50;
+          if (val > 10000) val = 10000;
+          return val;
         }
-        // HARD ENFORCEMENT: never allow less than MIN_CLICKS
-        if (val < MIN_CLICKS) val = MIN_CLICKS;
-        if (val > 10000) val = 10000;
-        return val;
+        return parseInt(clickSelect.value, 10);
       }
 
       // ---------- average ----------
@@ -758,11 +633,13 @@
         }
       }
 
-      // ---------- Play Again ----------
+      // ---------- Play Again visibility ----------
       function showPlayAgain() { playAgainBtn.classList.remove('hidden'); }
       function hidePlayAgain() { playAgainBtn.classList.add('hidden'); }
 
       // ---------- game state ----------
+      // Pure reset — puts the big button back to its starting state.
+      // Does NOT start the timer/goal. The next click on the big button starts the game.
       function resetGameState() {
         if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
         gameActive = false;
@@ -792,6 +669,7 @@
 
       function startGame() {
         if (gameActive) return;
+        // Ensure we're in a clean starting state before starting
         resetGameState();
         gameActive = true;
         gameFinished = false;
@@ -825,9 +703,11 @@
       }
 
       function registerClick(clientX, clientY) {
+        // If a round has ended, ignore clicks on the big button.
+        // The user must press Play Again (which only resets) to re-arm the button.
         if (!gameActive) {
           if (gameFinished) return;
-          startGame();
+          startGame(); // first click starts the round
         }
         if (!gameActive) return;
 
@@ -888,7 +768,7 @@
           nameBadge.textContent = 'no name — not saved';
           setTimeout(() => updateNameBadge(), 2500);
         } else if (userScore > 0 && avgMs !== null) {
-          saveScoreToGlobal(norm, userScore, modeLabel, avgMs);
+          upsertScoreForName(norm, userScore, modeLabel, avgMs);
         }
       }
 
@@ -925,11 +805,9 @@
       function handleClickSelectChange() {
         if (clickSelect.value === 'custom') {
           clickCustom.style.display = 'inline-block';
-          clickUnit.style.display = 'inline';
-          clickCustom.value = Math.max(MIN_CLICKS, clickGoal);
+          clickCustom.value = clickGoal;
         } else {
           clickCustom.style.display = 'none';
-          clickUnit.style.display = 'none';
           clickGoal = parseInt(clickSelect.value, 10);
         }
         if (gameActive) { if (timerInterval) clearInterval(timerInterval); gameActive = false; }
@@ -945,7 +823,7 @@
       }
       function handleCustomClickChange() {
         let val = parseInt(clickCustom.value, 10);
-        if (isNaN(val) || val < MIN_CLICKS) val = MIN_CLICKS;
+        if (isNaN(val) || val < 1) val = 50;
         if (val > 10000) val = 10000;
         clickCustom.value = val;
         clickGoal = val;
@@ -986,6 +864,7 @@
       // ---------- init ----------
       function init() {
         loadName();
+        loadLeaderboard();
 
         playerNameInput.addEventListener('input', () => {
           playerName = playerNameInput.value;
@@ -1029,14 +908,14 @@
           clickBtn.addEventListener('click', (e) => registerClick(e.clientX, e.clientY));
         }
 
+        // Play Again: ONLY reset the button/board — do NOT start the round.
+        // The next click on the big CLICK! button starts the timer/goal.
         playAgainBtn.addEventListener('click', () => {
           if (gameActive) return;
-          resetGameState();
+          resetGameState(); // re-arms the big button, timer stays stopped
         });
 
-        refreshBtn.addEventListener('click', () => {
-          loadGlobalLeaderboard();
-        });
+        refreshBtn.addEventListener('click', loadLeaderboard);
 
         sortToggle.addEventListener('click', (e) => {
           const btn = e.target.closest('button[data-sort]');
@@ -1050,26 +929,13 @@
           renderLeaderboard();
         });
 
-        // Set defaults
         setMode('time');
         timeSelect.value = '10';
         timeCustom.style.display = 'none';
         timeUnit.style.display = 'none';
         clickSelect.value = '50';
         clickCustom.style.display = 'none';
-        clickUnit.style.display = 'none';
-        clickGoal = Math.max(MIN_CLICKS, clickGoal);
         resetGameState();
-
-        // Load global leaderboard from the server
-        loadGlobalLeaderboard();
-
-        // Auto-refresh global leaderboard every 20 seconds while idle
-        setInterval(() => {
-          if (!gameActive && !isSaving) {
-            loadGlobalLeaderboard();
-          }
-        }, 20000);
       }
 
       init();
