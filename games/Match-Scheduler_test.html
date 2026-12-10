@@ -188,6 +188,23 @@
     top: auto;
     bottom: calc(100% + 8px);
 }
+
+[data-help]::after {
+    max-width: min(260px, calc(100vw - 20px));
+    box-sizing: border-box;
+}
+
+[data-help].tooltip-left::after {
+    left: auto;
+    right: 0;
+    transform: none;
+}
+
+[data-help].tooltip-right::after {
+    left: 0;
+    right: auto;
+    transform: none;
+}
   
 </style>
 </head>
@@ -7757,6 +7774,30 @@ function switchMainView(view) {
 function adjustTooltipPosition() {
     document.querySelectorAll('[data-help]').forEach(el => {
         const rect = el.getBoundingClientRect();
+
+        if (rect.bottom > window.innerHeight - 120) {
+            el.classList.add('tooltip-above');
+        } else {
+            el.classList.remove('tooltip-above');
+        }
+    });
+}
+
+window.addEventListener('scroll', adjustTooltipPosition, true);
+window.addEventListener('resize', adjustTooltipPosition);
+adjustTooltipPosition();
+
+function adjustTooltipPosition() {
+    document.querySelectorAll('[data-help]').forEach(el => {
+        const rect = el.getBoundingClientRect();
+
+        el.classList.remove('tooltip-left', 'tooltip-right');
+
+        if (rect.left < 140) {
+            el.classList.add('tooltip-right');
+        } else if (rect.right > window.innerWidth - 140) {
+            el.classList.add('tooltip-left');
+        }
 
         if (rect.bottom > window.innerHeight - 120) {
             el.classList.add('tooltip-above');
