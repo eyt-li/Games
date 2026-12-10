@@ -123,6 +123,55 @@
     }
     #scheduleBody td[data-tag]:not([data-tbd]).text-right::after { margin-left: auto !important; }
   }
+
+
+/* =====================================
+   HOVER EXPLANATION TOOLTIPS
+===================================== */
+
+[data-help] {
+  position: relative;
+}
+
+[data-help]::after {
+  content: attr(data-help);
+  position: absolute;
+  bottom: calc(100% + 9px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+
+  background: #1f2937;
+  color: white;
+  padding: 8px 12px;
+  border-radius: 7px;
+
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: center;
+
+  width: max-content;
+  max-width: 240px;
+  white-space: normal;
+
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 9999;
+
+  transition: opacity 0.15s ease,
+              transform 0.15s ease,
+              visibility 0.15s;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+}
+
+[data-help]:hover::after,
+[data-help]:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+
   
 </style>
 </head>
@@ -7555,6 +7604,140 @@ function switchMainView(view) {
   if (new URLSearchParams(location.search).get('t') === DEMO_ID) selectTournament(DEMO_ID, true);   // a refreshed link to the example opens this visitor's own copy
   else if (currentView === 'home') renderHome(); else render();
 })();
+
+
+// =============================================
+// AUTOMATIC HOVER EXPLANATIONS
+// =============================================
+
+(function setupHoverExplanations() {
+
+  // Specific explanations for important controls
+  const descriptions = {
+
+    // Navigation
+    navHomeBtn: "Return to the tournament homepage.",
+    tabCategory: "View tournament categories, teams and individual matches.",
+    tabSchedule: "View every match in chronological order, organised by court.",
+    tabStandings: "View team rankings, points and tournament standings.",
+
+    // Header
+    exportPdfBtn: "Export the tournament schedule as a PDF document.",
+    shareBtn: "Share this tournament with other people.",
+    editModeBtn: "Enable editing to change tournament settings, teams and scores.",
+    scheduleName: "Switch between your different tournaments.",
+
+    // Tournament setup
+    tNameInput: "Set the name of your tournament.",
+    eventDate: "Choose the date your tournament takes place.",
+    dayStarts: "Set the starting time of the tournament.",
+    playUntil: "Set the time when matches should stop being scheduled.",
+    matchMin: "Choose how many minutes each match lasts.",
+    courts: "Set the number of courts available for matches.",
+    playOrder: "Choose how matches from different categories are organised.",
+    koEnd: "Choose when knockout matches should be scheduled.",
+    addBreakBtn: "Add a break to the tournament schedule.",
+
+    resetMovesBtn: "Return all manually moved matches to their original automatic times.",
+    deleteTournamentBtn: "Permanently delete this tournament and its saved data.",
+    addCategoryBtn: "Create another tournament category.",
+
+    // Schedule
+    moveHint: "Learn how to move matches between time slots.",
+    
+    // Home
+    importFile: "Import a previously downloaded tournament backup."
+  };
+
+  function getDescription(el) {
+
+    // Use manually defined descriptions first
+    if (descriptions[el.id]) {
+      return descriptions[el.id];
+    }
+
+    // Preserve existing useful title attributes
+    if (el.getAttribute("title")) {
+      return el.getAttribute("title");
+    }
+
+    // Use accessibility labels
+    if (el.getAttribute("aria-label")) {
+      return el.getAttribute("aria-label");
+    }
+
+    // Use associated form labels
+    if (el.labels && el.labels.length) {
+      return el.labels[0].textContent.trim();
+    }
+
+    // Use button text
+    const text = el.innerText || el.textContent || "";
+
+    if (text.trim()) {
+      return "Click to: " + text.trim().replace(/\s+/g, " ");
+    }
+
+    return "";
+  }
+
+  function applyTooltips(root = document) {
+
+    const selector = [
+      "button",
+      "input",
+      "select",
+      "textarea",
+      "[role='button']",
+      "[onclick]",
+      "a",
+      ".court-chip",
+      ".color-dot",
+      ".schedule-row",
+      ".match-card"
+    ].join(",");
+
+    if (root.matches && root.matches(selector)) {
+      addTooltip(root);
+    }
+
+    root.querySelectorAll?.(selector).forEach(addTooltip);
+  }
+
+  function addTooltip(el) {
+
+    // Don't overwrite an existing custom description
+    if (el.hasAttribute("data-help")) return;
+
+    const description = getDescription(el);
+
+    if (!description) return;
+
+    el.setAttribute("data-help", description);
+  }
+
+  // Apply to existing elements
+  applyTooltips();
+
+  // Also handle buttons and elements created dynamically
+  // when switching tabs or editing tournaments
+  const observer = new MutationObserver(mutations => {
+    mutations.forEach(mutation => {
+      mutation.addedNodes.forEach(node => {
+        if (node.nodeType === 1) {
+          applyTooltips(node);
+        }
+      });
+    });
+  });
+
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true
+  });
+
+})();
+
   
 </script>
 
