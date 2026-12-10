@@ -7298,6 +7298,264 @@ function switchMainView(view) {
 
   if (currentView === 'tournament') render();
 })();
+// ============================================================
+// ALWAYS-THERE EXAMPLE TOURNAMENT + QUICK-START TIPS
+// Paste at the very end of the main script block, just above the closing script tag.
+//
+// - Every visitor gets an "Example tournament" on the Home screen (first card).
+// - It is already filled in (two categories, results, goals, a bracket, a live match).
+// - Anyone can press Edit on it WITHOUT a password and change anything.
+// - It lives only in that visitor's own browser. It is never sent to Firebase,
+//   so nobody can break it for anyone else. "Reset example" puts it back.
+// - A tips panel sits on top of the example, and a Quick start box sits on the Home screen.
+// ============================================================
+(function () {
+  const DEMO_ID = 'tourn_example';
+  const DEMO_NAME = 'Example tournament';
+
+  const wrap = (name, fn) => { const orig = window[name]; window[name] = function (...a) { return fn(orig, ...a); }; };
+  const isDemo = () => currentScheduleId === DEMO_ID;
+  const toA = x => Array.isArray(x) ? x.filter(v => v != null) : (x && typeof x === 'object' ? Object.values(x) : []);
+
+  // ---------- the wording (change it here) ----------
+  const TIPS = [
+    ['✏️', '<b>Edit</b> (top right) lets you change anything. On this example it needs no password.'],
+    ['🏷️', '<b>Category</b> tab: add categories, choose a format and type team names (several at once, separated by commas).'],
+    ['⚙️', 'The <b>Setup</b> panel (in Edit mode) sets the date, start and finish times, match length, courts and breaks.'],
+    ['🔢', 'Type scores in the boxes. <b>Standings</b>, the <b>Bracket</b> and the <b>Full schedule</b> update by themselves.'],
+    ['🟠', '<b>Ongoing</b> and <b>Completed</b> mark live matches. A match timer runs while a match is ongoing.'],
+    ['⚽', '<b>+ Add Goal</b> logs who scored and assisted. Tap 👥 on a team to add its players. Results show in <b>Top scorers</b>.'],
+    ['↔️', '◀ ▶ move a match to another time, <b>⇄ Swap</b> changes who is on the left, and <b>🗓 Schedule builder</b> lets you pick every match yourself.'],
+    ['🔍', '<b>Filter by team</b> shows only one category or team. Handy on a phone.'],
+    ['📄', 'On your own tournaments: <b>Export PDF</b> makes a printable schedule, <b>Share</b> gives a link, <b>⬇ Backup</b> saves a file.'],
+    ['↩️', 'Made a mistake? <b>↩ Undo</b> (bottom left) takes back moves and swaps.']
+  ];
+  const QUICK = [
+    'Open the <b>Example tournament</b> below. It is a practice copy you can change freely.',
+    'Press <b>Edit</b> to add teams, type scores and move matches.',
+    'Press <b>Create New Tournament</b> to start your own. Its first edit password is <b>admin123</b>, so change it in <b>Setup</b>.',
+    'Use <b>Share</b> to send a link, and <b>Export PDF</b> for a printable schedule.'
+  ];
+
+  const css = `
+    /* ---- Home: quick start + example card ---- */
+    #quickStart { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 12px; padding: 14px 16px; margin: 0 0 16px; }
+    #quickStart .qs-title { font-size: 15px; font-weight: 800; color: #065f46; margin-bottom: 6px; }
+    #quickStart ol { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.6; color: #065f46; }
+    .demo-card { border: 2px solid #10b981 !important; background: #f0fdf4 !important; }
+
+    /* ---- inside the example ---- */
+    #demoTips { max-width: 80rem; margin: 10px auto 0; padding: 0 16px; }
+    #demoTips .dt-box { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 12px; padding: 12px 14px; }
+    #demoTips .dt-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    #demoTips .dt-title { font-size: 15px; font-weight: 800; color: #065f46; }
+    #demoTips .dt-sub { font-size: 12px; color: #047857; flex: 1 1 240px; }
+    #demoTips .dt-btn { padding: 5px 12px; border-radius: 999px; border: 1px solid #6ee7b7; background: #fff; color: #065f46;
+      font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    #demoTips .dt-btn:hover { background: #d1fae5; }
+    #demoTips .dt-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 8px 18px; }
+    #demoTips .dt-list li { font-size: 13px; line-height: 1.45; color: #065f46; display: flex; gap: 8px; }
+    #demoTips .dt-list li span:first-child { flex: 0 0 auto; }
+    @media (max-width: 639px) { #demoTips { padding: 0 8px; } }
+
+    /* the example is private to this browser, so no sharing or password tools */
+    body.is-demo #shareBtn, body.is-demo #passwordSection { display: none !important; }
+  `;
+  const st = document.createElement('style');
+  st.id = 'exampleTournamentStyles';
+  st.textContent = css;
+  document.head.appendChild(st);
+
+  // ============================================================
+  // The example data (built with the app's own functions, so it always matches how the app works)
+  // ============================================================
+  function buildDemoData() {
+    const players = {
+      Lions: ['Adam', 'Ben', 'Carl'], Tigers: ['Dan', 'Eli', 'Finn'], Eagles: ['Gus', 'Hugo', 'Ian'],
+      Sharks: ['Jack', 'Kai', 'Leo'], Wolves: ['Max', 'Noah', 'Omar'], Bears: ['Pat', 'Quinn', 'Ray']
+    };
+    const teams1 = Object.keys(players);
+    const D = {
+      tName: DEMO_NAME, pwHash: '', eventDate: defaultDate(), dayStarts: '09:00', playUntil: '12:30',
+      matchMin: 10, courts: 2, playOrder: '', koEnd: '',
+      breaks: [{ id: 'b_demo', label: 'Lunch', start: '10:30', min: 20 }],
+      categories: [
+        { id: 'catdemo1', name: 'Under 12', color: '#10b981', format: 'round-robin-knockouts', groups: 2, placement: true,
+          teams: teams1, teamGroups: teams1.map(() => 'A'), matches: [], courts: [], koMatchCourts: {},
+          roster: teams1.flatMap(t => players[t].map((n, i) => ({ t, n, no: String([7, 9, 10][i]) }))) },
+        { id: 'catdemo2', name: 'Under 15', color: '#3b82f6', format: 'groups-playoffs', groups: 2, placement: true,
+          teams: ['Falcons', 'Hawks', 'Pumas', 'Jaguars', 'Cobras', 'Vipers'], teamGroups: ['A', 'B', 'A', 'B', 'A', 'B'],
+          matches: [], courts: [], koMatchCourts: {} }
+      ]
+    };
+    const keep = state;                 // borrow the app's own functions, then put everything back
+    state = D;
+    try {
+      D.categories.forEach(c => buildMatches(c));
+      scheduleAll();
+      const [c1, c2] = D.categories;
+      const play = (m, a, b) => { if (m) { m.score1 = String(a); m.score2 = String(b); } };
+      const get = (c, id) => c.matches.find(m => m.id === id);
+      const results = [[3, 1], [2, 2], [0, 1], [4, 2], [1, 0], [2, 3], [1, 1], [3, 0], [2, 1], [0, 2], [3, 3], [1, 2], [2, 0], [4, 1], [0, 0]];
+
+      // Under 12: the whole group stage, both semi-finals, a penalty shoot-out, and the final being played right now
+      c1.matches.filter(m => m.stage === 'group').forEach((m, i) => play(m, ...results[i % results.length]));
+      play(get(c1, 'sf1'), 2, 1);
+      play(get(c1, 'sf2'), 1, 3);
+      const pl = get(c1, 'pl1');
+      if (pl) { play(pl, 1, 1); pl.pen1 = '3'; pl.pen2 = '2'; }
+      const fin = get(c1, 'final');
+      if (fin) { fin.status = 'ongoing'; fin.clk = { a: 272000, s: 0 }; }
+
+      // Under 15: a few group matches played so the standings are part-way
+      c2.matches.filter(m => m.stage === 'group').slice(0, 4).forEach((m, i) => play(m, ...results[(i + 3) % results.length]));
+
+      // who scored (feeds the Top scorers tab)
+      c1.matches.forEach(m => {
+        if (m.score1 === '' || m.score2 === '' || m.status === 'ongoing') return;
+        const g = [];
+        [1, 2].forEach(side => {
+          const ps = players[displayName(c1, m, side)];
+          if (!ps) return;
+          for (let i = 0; i < (+m['score' + side] || 0); i++) {
+            const k = g.length;
+            g.push({ side, p: ps[i % ps.length], a: i % 2 ? ps[(i + 1) % ps.length] : '', min: String((k * 3 + 1) % 10), sec: String((k * 17 + 5) % 60) });
+          }
+        });
+        g.sort((x, y) => (+x.min * 60 + +x.sec) - (+y.min * 60 + +y.sec));
+        m.goals = g;
+        m.scorers1 = g.filter(x => x.side === 1).map(x => x.p);
+        m.scorers2 = g.filter(x => x.side === 2).map(x => x.p);
+      });
+      return JSON.parse(JSON.stringify(D));
+    } finally { state = keep; }
+  }
+
+  // The example always exists in the list, and always has data
+  function ensureDemo() {
+    const old = tournamentList[DEMO_ID] || {};
+    tournamentList[DEMO_ID] = { id: DEMO_ID, name: old.name && !/^Shared Tournament/.test(old.name) ? old.name : DEMO_NAME, owner: 'demo', demo: true };
+    saveStoredTournaments(tournamentList);
+    const d = getStoredScheduleData(DEMO_ID);
+    if (!d || !toA(d.categories).length) saveStoredScheduleData(DEMO_ID, buildDemoData());
+  }
+
+  // ============================================================
+  // The example never touches Firebase
+  // ============================================================
+  wrap('save', (o, ...a) => { if (!isDemo()) return o(...a); saveStoredScheduleData(currentScheduleId, state); });
+  wrap('saveScore', (o, ...a) => { if (!isDemo()) return o(...a); saveStoredScheduleData(currentScheduleId, state); });
+  wrap('saveStatus', (o, ...a) => { if (!isDemo()) return o(...a); saveStoredScheduleData(currentScheduleId, state); });
+  wrap('attachDbListener', (o, ...a) => { if (isDemo()) return; return o(...a); });
+
+  wrap('selectTournament', (o, id, force) => {
+    if (id !== DEMO_ID) return o(id, force);
+    ensureDemo();
+    if (db && listeningPath) { try { db.ref(listeningPath).off(); } catch (e) {} listeningPath = null; }   // stop listening to the tournament we leave
+    const r = o(id, force);
+    if (db) {                                    // with live sharing the original starts blank and waits for Firebase, so load our own copy
+      loaded = true;
+      applyRemote(getStoredScheduleData(id) || buildDemoData());
+    }
+    return r;
+  });
+
+  // Edit on the example needs no password
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('#editModeBtn');
+    if (!b || !isDemo() || editMode) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    editMode = true;
+    b.classList.add('active');
+    document.getElementById('editModeText').textContent = 'Editing';
+    render();
+  }, true);
+
+  // ============================================================
+  // Tips panel on top of the example
+  // ============================================================
+  const tabsBar = document.getElementById('tabCategory').parentElement.parentElement;
+  const tips = document.createElement('div');
+  tips.id = 'demoTips';
+  tips.className = 'hidden';
+  tabsBar.parentElement.insertBefore(tips, tabsBar);
+  let tipsOpen = true;
+  try { tipsOpen = localStorage.getItem('matchboard_demo_tips') !== '0'; } catch (e) {}
+
+  function drawTips() {
+    tips.classList.toggle('hidden', !isDemo());
+    if (!isDemo()) return;
+    tips.innerHTML = `<div class="dt-box">
+      <div class="dt-head">
+        <span class="dt-title">💡 Example tournament</span>
+        <span class="dt-sub">A practice copy. Change anything you like: it only lives in your browser and nobody else sees it.</span>
+        <button type="button" class="dt-btn" data-dt="toggle">${tipsOpen ? 'Hide tips ▴' : 'Show tips ▾'}</button>
+        <button type="button" class="dt-btn" data-dt="reset">↺ Reset example</button>
+      </div>
+      ${tipsOpen ? `<ul class="dt-list">${TIPS.map(t => `<li><span>${t[0]}</span><span>${t[1]}</span></li>`).join('')}</ul>` : ''}
+    </div>`;
+  }
+  tips.addEventListener('click', e => {
+    const b = e.target.closest('[data-dt]');
+    if (!b) return;
+    if (b.dataset.dt === 'toggle') {
+      tipsOpen = !tipsOpen;
+      try { localStorage.setItem('matchboard_demo_tips', tipsOpen ? '1' : '0'); } catch (err) {}
+      drawTips();
+    } else {
+      confirmDialog('Put the example back to how it started? Your changes to it will be lost.', () => {
+        const d = buildDemoData();
+        saveStoredScheduleData(DEMO_ID, d);
+        if (isDemo()) applyRemote(d);
+        toast('Example reset.');
+      }, 'Reset');
+    }
+  });
+
+  // ============================================================
+  // Home screen: quick start box + the example card first and highlighted
+  // ============================================================
+  function decorateHome() {
+    const grid = document.getElementById('tournamentsGrid');
+    if (!grid) return;
+    if (!document.getElementById('quickStart')) {
+      grid.insertAdjacentHTML('beforebegin',
+        `<div id="quickStart"><div class="qs-title">👋 New to MatchBoard?</div><ol>${QUICK.map(q => `<li>${q}</li>`).join('')}</ol></div>`);
+    }
+    grid.querySelectorAll(':scope > div').forEach(card => {
+      const m = /selectTournament\('([^']+)'\)/.exec(card.getAttribute('onclick') || '');
+      if (!m || m[1] !== DEMO_ID) return;
+      card.classList.add('demo-card');
+      card.querySelectorAll('span').forEach(s => {
+        const t = s.textContent;
+        if (/Shared with you|Yours/.test(t)) { s.textContent = 'Example'; s.className = 'text-xs px-2 py-0.5 rounded font-semibold'; s.style.cssText = 'background:#fef3c7;color:#92400e'; }
+        else if (/View Schedule|Open Schedule/.test(t)) s.innerHTML = 'Try the example &rarr;';
+      });
+      card.querySelectorAll('[data-bk1]').forEach(x => x.remove());      // no backup button on the example
+      grid.prepend(card);
+    });
+  }
+  wrap('renderHome', o => { o(); decorateHome(); });
+
+  // The example cannot be deleted for good: hide the button, and it comes back after a reload anyway
+  wrap('render', o => {
+    o();
+    document.body.classList.toggle('is-demo', isDemo());
+    const del = document.getElementById('deleteTournamentBtn');
+    if (del && del.parentElement) del.parentElement.style.display = isDemo() ? 'none' : '';
+    drawTips();
+  });
+
+  // ============================================================
+  // Start up
+  // ============================================================
+  ensureDemo();
+  updateTournamentSelectDropdown();
+  if (new URLSearchParams(location.search).get('t') === DEMO_ID) selectTournament(DEMO_ID, true);   // a refreshed link to the example opens this visitor's own copy
+  else if (currentView === 'home') renderHome(); else render();
+})();
+  
 </script>
 
 </body>
