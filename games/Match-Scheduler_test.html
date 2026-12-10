@@ -172,6 +172,22 @@
   transform: translateX(-50%) translateY(0);
 }
 
+  [data-help]::after {
+    top: calc(100% + 8px);
+    bottom: auto;
+    left: 0;
+    right: auto;
+    transform: none;
+
+    max-width: min(260px, calc(100vw - 20px));
+    white-space: normal;
+    z-index: 99999;
+}
+
+[data-help].tooltip-above::after {
+    top: auto;
+    bottom: calc(100% + 8px);
+}
   
 </style>
 </head>
@@ -7738,6 +7754,21 @@ function switchMainView(view) {
 
 })();
 
+function adjustTooltipPosition() {
+    document.querySelectorAll('[data-help]').forEach(el => {
+        const rect = el.getBoundingClientRect();
+
+        if (rect.bottom > window.innerHeight - 120) {
+            el.classList.add('tooltip-above');
+        } else {
+            el.classList.remove('tooltip-above');
+        }
+    });
+}
+
+window.addEventListener('scroll', adjustTooltipPosition, true);
+window.addEventListener('resize', adjustTooltipPosition);
+adjustTooltipPosition();
   
 </script>
 
