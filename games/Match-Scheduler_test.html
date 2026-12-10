@@ -194,25 +194,23 @@
     box-sizing: border-box;
 }
 
-[data-help].tooltip-right::after {
-    left: 10px !important;
-    right: auto !important;
-    transform: none !important;
-}
-
-[data-help].tooltip-left::after {
-    left: auto !important;
-    right: 10px !important;
-    transform: none !important;
-}
-
 [data-help]::after {
+    position: fixed !important;
+    left: var(--tooltip-x, 10px) !important;
+    top: var(--tooltip-y, 50%) !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: none !important;
     max-width: calc(100vw - 20px) !important;
     width: max-content;
     box-sizing: border-box;
     overflow-wrap: break-word;
+    z-index: 999999;
 }
-  
+
+[data-help].tooltip-above::after {
+    transform: translateY(-100%) !important;
+}
 </style>
 </head>
 <body>
@@ -7782,41 +7780,36 @@ function adjustTooltipPosition() {
     document.querySelectorAll('[data-help]').forEach(el => {
         const rect = el.getBoundingClientRect();
 
+        const tooltipWidth = Math.min(260, window.innerWidth - 20);
+
+        const x = Math.max(
+            10,
+            Math.min(
+                rect.left + rect.width / 2 - tooltipWidth / 2,
+                window.innerWidth - tooltipWidth - 10
+            )
+        );
+
+        el.style.setProperty('--tooltip-x', `${x}px`);
+
         if (rect.bottom > window.innerHeight - 120) {
             el.classList.add('tooltip-above');
+            el.style.setProperty('--tooltip-y', `${rect.top - 8}px`);
         } else {
             el.classList.remove('tooltip-above');
+            el.style.setProperty('--tooltip-y', `${rect.bottom + 8}px`);
         }
     });
 }
 
 window.addEventListener('scroll', adjustTooltipPosition, true);
 window.addEventListener('resize', adjustTooltipPosition);
-adjustTooltipPosition();
 
-function adjustTooltipPosition() {
-    document.querySelectorAll('[data-help]').forEach(el => {
-        const rect = el.getBoundingClientRect();
-
-        el.classList.remove('tooltip-left', 'tooltip-right');
-
-        if (rect.left < 140) {
-            el.classList.add('tooltip-right');
-        } else if (rect.right > window.innerWidth - 140) {
-            el.classList.add('tooltip-left');
-        }
-
-        if (rect.bottom > window.innerHeight - 120) {
-            el.classList.add('tooltip-above');
-        } else {
-            el.classList.remove('tooltip-above');
-        }
-    });
-}
-
-window.addEventListener('scroll', adjustTooltipPosition, true);
-window.addEventListener('resize', adjustTooltipPosition);
-adjustTooltipPosition();
+document.addEventListener('mouseover', e => {
+    if (e.target.closest('[data-help]')) {
+        adjustTooltipPosition();
+    }
+});
   
 </script>
 
