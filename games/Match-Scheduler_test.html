@@ -194,16 +194,23 @@
     box-sizing: border-box;
 }
 
-[data-help].tooltip-left::after {
-    left: auto;
-    right: 0;
-    transform: none;
+[data-help].tooltip-right::after {
+    left: 10px !important;
+    right: auto !important;
+    transform: none !important;
 }
 
-[data-help].tooltip-right::after {
-    left: 0;
-    right: auto;
-    transform: none;
+[data-help].tooltip-left::after {
+    left: auto !important;
+    right: 10px !important;
+    transform: none !important;
+}
+
+[data-help]::after {
+    max-width: calc(100vw - 20px) !important;
+    width: max-content;
+    box-sizing: border-box;
+    overflow-wrap: break-word;
 }
   
 </style>
