@@ -129,7 +129,7 @@
 //
 // 1. In the <style> in the <head>: delete everything from the comment
 //      HOVER EXPLANATION TOOLTIPS
-//    down to just before </style>   (every rule that starts with [data-help]).
+//    down to just before </style   (every rule that starts with [data-help]).
 // 2. At the end of the main script: delete the block that starts with
 //      AUTOMATIC HOVER EXPLANATIONS
 //    AND the adjustTooltipPosition function and its 3 listeners below it
@@ -144,7 +144,8 @@
   if (document.getElementById('appTooltip')) return;
 
   // Explanations for specific controls (by id). Anything else uses its title, label or button text.
-  const DESCRIPTIONS = {
+  
+   const DESCRIPTIONS = {
     navHomeBtn: "Return to the tournament homepage.",
     tabCategory: "View tournament categories, teams and individual matches.",
     tabSchedule: "View every match in chronological order, organised by court.",
