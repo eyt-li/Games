@@ -124,93 +124,132 @@
     #scheduleBody td[data-tag]:not([data-tbd]).text-right::after { margin-left: auto !important; }
   }
 
+// ============================================================
+// TOOLTIPS THAT ARE NEVER CUT OFF (replaces the old hover-explanation CSS + script)
+//
+// 1. In the <style> in the <head>: delete everything from the comment
+//      HOVER EXPLANATION TOOLTIPS
+//    down to just before </style>   (every rule that starts with [data-help]).
+// 2. At the end of the main script: delete the block that starts with
+//      AUTOMATIC HOVER EXPLANATIONS
+//    AND the adjustTooltipPosition function and its 3 listeners below it
+//    (everything from that comment down to </script>).
+// 3. Paste this whole block there instead.
+//
+// How it works: ONE tooltip lives directly in <body>, so no scroll box, table or
+// transform can clip it. It is measured, kept inside the screen, and flips above
+// the control when there is no room below. Touch screens (no hover) skip it.
+// ============================================================
+(function () {
+  if (document.getElementById('appTooltip')) return;
 
-/* =====================================
-   HOVER EXPLANATION TOOLTIPS
-===================================== */
+  // Explanations for specific controls (by id). Anything else uses its title, label or button text.
+  const DESCRIPTIONS = {
+    navHomeBtn: "Return to the tournament homepage.",
+    tabCategory: "View tournament categories, teams and individual matches.",
+    tabSchedule: "View every match in chronological order, organised by court.",
+    tabStandings: "View team rankings, points and tournament standings.",
+    exportPdfBtn: "Export the tournament schedule as a PDF document.",
+    shareBtn: "Share this tournament with other people.",
+    editModeBtn: "Enable editing to change tournament settings, teams and scores.",
+    scheduleName: "Switch between your different tournaments.",
+    tNameInput: "Set the name of your tournament.",
+    eventDate: "Choose the date your tournament takes place.",
+    dayStarts: "Set the starting time of the tournament.",
+    playUntil: "Set the time when matches should stop being scheduled.",
+    matchMin: "Choose how many minutes each match lasts.",
+    courts: "Set the number of courts available for matches.",
+    playOrder: "Choose how matches from different categories are organised.",
+    koEnd: "Choose when knockout matches should be scheduled.",
+    addBreakBtn: "Add a break to the tournament schedule.",
+    resetMovesBtn: "Return all manually moved matches to their original automatic times.",
+    deleteTournamentBtn: "Permanently delete this tournament and its saved data.",
+    addCategoryBtn: "Create another tournament category."
+  };
 
-[data-help] {
-  position: relative;
-}
+  const SELECTOR = "button, input, select, textarea, a, [role='button'], [title], [data-tip], .court-chip, .color-dot";
 
-[data-help]::after {
-  content: attr(data-help);
-  position: absolute;
-  bottom: calc(100% + 9px);
-  left: 50%;
-  transform: translateX(-50%) translateY(4px);
+  const st = document.createElement('style');
+  st.id = 'appTooltipStyles';
+  st.textContent = `
+    #appTooltip { position: fixed; left: 0; top: 0; z-index: 2147483647; width: max-content;
+      max-width: min(260px, calc(100vw - 16px)); box-sizing: border-box; padding: 8px 12px; border-radius: 7px;
+      background: #1f2937; color: #fff; font-size: 12px; font-weight: 400; line-height: 1.5; text-align: center;
+      white-space: normal; overflow-wrap: break-word; box-shadow: 0 4px 12px rgba(0,0,0,.25);
+      pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .12s ease; }
+    #appTooltip.show { opacity: 1; visibility: visible; }
+  `;
+  document.head.appendChild(st);
 
-  background: #1f2937;
-  color: white;
-  padding: 8px 12px;
-  border-radius: 7px;
+  const tip = document.createElement('div');
+  tip.id = 'appTooltip';
+  tip.setAttribute('role', 'tooltip');
+  document.body.appendChild(tip);
 
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.5;
-  text-align: center;
+  function textFor(el) {
+    // move a native title into data-tip, so the browser's own plain tooltip does not appear as well
+    if (el.hasAttribute('title')) {
+      if (!el.dataset.tip) el.dataset.tip = el.getAttribute('title');
+      el.removeAttribute('title');
+    }
+    if (el.id && DESCRIPTIONS[el.id]) return DESCRIPTIONS[el.id];
+    if (el.dataset.tip) return el.dataset.tip;
+    const aria = el.getAttribute('aria-label');
+    if (aria) return aria;
+    if (el.labels && el.labels.length) return el.labels[0].textContent.replace(/\s+/g, ' ').trim();
+    if (el.matches("button, a, [role='button']")) {
+      const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (t && t.length <= 40) return 'Click to: ' + t;
+    }
+    return '';
+  }
 
-  width: max-content;
-  max-width: 240px;
-  white-space: normal;
+  function place(el) {
+    const m = 8, gap = 8;
+    const r = el.getBoundingClientRect();
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+    let top = r.bottom + gap;                                   // below the control ...
+    if (top + th > vh - m) top = r.top - th - gap;              // ... or above when there is no room
+    top = Math.max(m, Math.min(top, vh - th - m));              // never outside the screen
+    let left = r.left + r.width / 2 - tw / 2;                   // centred on the control ...
+    left = Math.max(m, Math.min(left, vw - tw - m));            // ... but kept inside the screen
+    tip.style.left = Math.round(left) + 'px';
+    tip.style.top = Math.round(top) + 'px';
+  }
 
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  z-index: 9999;
+  let cur = null, timer = null;
+  function hide() { clearTimeout(timer); timer = null; cur = null; tip.classList.remove('show'); }
+  function show(el) {
+    const t = textFor(el);
+    if (!t) { hide(); return; }
+    tip.textContent = t;
+    place(el);
+    tip.classList.add('show');
+    cur = el;
+  }
 
-  transition: opacity 0.15s ease,
-              transform 0.15s ease,
-              visibility 0.15s;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
-}
+  document.addEventListener('mouseover', e => {
+    if (!window.matchMedia('(hover: hover)').matches) return;     // touch screens: no tooltips
+    const el = e.target.closest && e.target.closest(SELECTOR);
+    if (el === cur) return;
+    hide();
+    if (el) timer = setTimeout(() => { if (el.isConnected && el.matches(':hover')) show(el); }, 250);
+  });
+  document.documentElement.addEventListener('mouseleave', hide);
+  ['mousedown', 'keydown', 'wheel', 'input'].forEach(n => document.addEventListener(n, hide, true));
+  window.addEventListener('scroll', hide, true);
+  window.addEventListener('resize', hide);
+  // keyboard users: show it when a control is reached with Tab
+  document.addEventListener('focusin', e => {
+    const el = e.target.closest && e.target.closest(SELECTOR);
+    if (el && el.matches(':focus-visible') && !/^(INPUT|TEXTAREA)$/.test(el.tagName)) show(el);
+  });
+  document.addEventListener('focusout', hide);
+  // the page redraws a lot: drop the tooltip if its control has been replaced
+  setInterval(() => { if (cur && !cur.isConnected) hide(); }, 400);
+})();
 
-[data-help]:hover::after,
-[data-help]:focus-visible::after {
-  opacity: 1;
-  visibility: visible;
-  transform: translateX(-50%) translateY(0);
-}
-
-  [data-help]::after {
-    top: calc(100% + 8px);
-    bottom: auto;
-    left: 0;
-    right: auto;
-    transform: none;
-
-    max-width: min(260px, calc(100vw - 20px));
-    white-space: normal;
-    z-index: 99999;
-}
-
-[data-help].tooltip-above::after {
-    top: auto;
-    bottom: calc(100% + 8px);
-}
-
-[data-help]::after {
-    max-width: min(260px, calc(100vw - 20px));
-    box-sizing: border-box;
-}
-
-[data-help]::after {
-    position: fixed !important;
-    left: var(--tooltip-x, 10px) !important;
-    top: var(--tooltip-y, 50%) !important;
-    right: auto !important;
-    bottom: auto !important;
-    transform: none !important;
-    max-width: calc(100vw - 20px) !important;
-    width: max-content;
-    box-sizing: border-box;
-    overflow-wrap: break-word;
-    z-index: 999999;
-}
-
-[data-help].tooltip-above::after {
-    transform: translateY(-100%) !important;
-}
 </style>
 </head>
 <body>
