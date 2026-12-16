@@ -7557,49 +7557,227 @@ function switchMainView(view) {
   else if (currentView === 'home') renderHome(); else render();
 })();
 
-
 // ============================================================
-// TOOLTIPS THAT ARE NEVER CUT OFF (replaces the old hover-explanation CSS + script)
+// TOOLTIPS: ACCURATE TEXT FOR EVERY CONTROL, NEVER CUT OFF   (version 2)
 //
-// 1. In the <style> in the <head>: delete everything from the comment
-//      HOVER EXPLANATION TOOLTIPS
-//    down to just before </style>   (every rule that starts with [data-help]).
-// 2. At the end of the main script: delete the block that starts with
-//      AUTOMATIC HOVER EXPLANATIONS
-//    AND the adjustTooltipPosition function and its 3 listeners below it
-//    (everything from that comment down to <script>).
-// 3. Paste this whole block there instead.
+// If you pasted the earlier tooltip block ("TOOLTIPS THAT ARE NEVER CUT OFF"), delete it first.
+// Also make sure the OLD tooltip code is gone:
+//   - in the <style> in the <head>: every rule that starts with [data-help]
+//   - in the script: the "AUTOMATIC HOVER EXPLANATIONS" block and adjustTooltipPosition(...) with its 3 listeners
+// Then paste this whole block at the very end of the main script, just above the closing script tag.
 //
-// How it works: ONE tooltip lives directly in <body>, so no scroll box, table or
-// transform can clip it. It is measured, kept inside the screen, and flips above
-// the control when there is no room below. Touch screens (no hover) skip it.
+// ONE tooltip lives directly in <body>, so nothing can clip it. It is kept on screen and flips above
+// a control when there is no room below. Touch screens (no hover) skip it.
+// To change a sentence, edit the text in BY_ID, ONCLICK, ONCHANGE or RULES below.
+// A control with no sentence here uses its own title (if it has one) and otherwise shows nothing,
+// so a tooltip is never wrong.
 // ============================================================
 (function () {
   if (document.getElementById('appTooltip')) return;
 
-  // Explanations for specific controls (by id). Anything else uses its title, label or button text.
-  const DESCRIPTIONS = {
-    navHomeBtn: "Return to the tournament homepage.",
-    tabCategory: "View tournament categories, teams and individual matches.",
-    tabSchedule: "View every match in chronological order, organised by court.",
-    tabStandings: "View team rankings, points and tournament standings.",
-    exportPdfBtn: "Export the tournament schedule as a PDF document.",
-    shareBtn: "Share this tournament with other people.",
-    editModeBtn: "Enable editing to change tournament settings, teams and scores.",
-    scheduleName: "Switch between your different tournaments.",
-    tNameInput: "Set the name of your tournament.",
-    eventDate: "Choose the date your tournament takes place.",
-    dayStarts: "Set the starting time of the tournament.",
-    playUntil: "Set the time when matches should stop being scheduled.",
-    matchMin: "Choose how many minutes each match lasts.",
-    courts: "Set the number of courts available for matches.",
-    playOrder: "Choose how matches from different categories are organised.",
-    koEnd: "Choose when knockout matches should be scheduled.",
-    addBreakBtn: "Add a break to the tournament schedule.",
-    resetMovesBtn: "Return all manually moved matches to their original automatic times.",
-    deleteTournamentBtn: "Permanently delete this tournament and its saved data.",
-    addCategoryBtn: "Create another tournament category."
+  const inEdit = () => typeof editMode !== 'undefined' && !!editMode;
+  const isExample = () => typeof currentScheduleId !== 'undefined' && currentScheduleId === 'tourn_example';
+  const live = () => typeof db !== 'undefined' && !!db;
+  const fnName = (el, a) => { const m = /^\s*([A-Za-z_$][\w$]*)\s*\(/.exec(el.getAttribute(a) || ''); return m ? m[1] : ''; };
+  const side = el => el.dataset.side === '2' ? 'right' : 'left';
+  const val = (t, el) => typeof t === 'function' ? t(el) : t;
+
+  // ---------- 1. by id ----------
+  const BY_ID = {
+    navHomeBtn: 'Go back to the Home screen with all tournaments.',
+    scheduleName: 'Switch to another tournament.',
+    exportPdfBtn: 'Make a PDF of the schedule. You choose blank, with scores, with scorers, or everything.',
+    shareBtn: () => live()
+      ? 'Copy a link to this tournament. Anyone with it sees the scores update live.'
+      : 'Set up live sharing, or make a snapshot link that shows the scores as they are now.',
+    editModeBtn: () => inEdit()
+      ? 'Stop editing and go back to view-only.'
+      : (isExample() ? 'Turn on editing. No password is needed on the example.' : "Turn on editing. You will be asked for this tournament's password."),
+    tabCategory: 'Categories, their teams, and the matches of each category.',
+    tabSchedule: 'Every match in time order, split by court.',
+    tabStandings: 'League tables for every category and group.',
+    tabBracket: 'Semi-finals, final, 3rd/4th place and placing matches.',
+    tabScorers: 'Top goal scorers and assists, by category or by team.',
+    filterBtn: 'Show only one category or one team.',
+    undoBtn: 'Take back your last move, swap, reset or schedule-builder change (Ctrl/Cmd + Z).',
+
+    tNameInput: 'The name of this tournament.',
+    eventDate: 'The date of day 1. Extra days follow on from it.',
+    dayStarts: 'The time the first match of each day starts.',
+    playUntil: 'The latest time matches run until each day. Matches that do not fit move to the next day.',
+    matchMin: 'How many minutes each match slot lasts.',
+    courts: 'How many courts are used. This many matches can be played at the same time.',
+    playOrder: 'How matches of different categories are mixed in the schedule.',
+    koEnd: 'Play knockouts as soon as a category is ready, or all together at the end of the day.',
+    addBreakBtn: 'Add a break. Matches pause when it starts and carry on when it ends.',
+    resetMovesBtn: 'Put every manually moved match back to its automatic time.',
+    deleteTournamentBtn: el => /Remove from my list/i.test(el.textContent)
+      ? 'Take this tournament off your list. It is not deleted for anyone else.'
+      : 'Delete this tournament for everyone. This cannot be undone.',
+    backupOneBtn: 'Save only this tournament to a file. You can import it later.',
+    trackScorers: 'Tick to log who scored and assisted. Untick to record scores only.',
+    lockMoves: 'Hide the move, swap and builder buttons so nothing moves by accident.',
+    sbOpen: 'Open the schedule builder: add categories and teams, then pick every match from dropdowns.',
+    sbOpen2: 'Open the schedule builder: add categories and teams, then pick every match from dropdowns.',
+    addCategoryBtn: 'Add a new category (up to 12).',
+    newPassword: 'Type the new edit password (at least 4 characters).',
+    confirmPassword: 'Type the new password again.',
+    passwordInput: 'Type the password for this tournament, then press Unlock.',
+    fbPaste: 'Paste your Firebase web-app settings here.',
+    rosterText: 'One player per line. Add a shirt number with #, for example Adam #7.',
+    newCat: 'Type a name for the new category, then press Enter.',
+    sbCat: 'The category of the match you are adding.',
+    sbGrp: 'The group of the match you are adding.',
+    sbA: 'The first team.',
+    sbB: 'The second team.'
   };
+
+  // ids that start with ...
+  const BY_PREFIX = [
+    ['teamInput-', 'Type a team name, then press Enter. Separate several names with commas.'],
+    ['teamGroup-', 'The group the new team joins.'],
+    ['ti-', 'Type team names separated by commas, then press Enter.'],
+    ['tg-', 'The group the new teams join.']
+  ];
+
+  // ---------- 2. by the function a button calls ----------
+  const ONCLICK = {
+    recoverDialog: 'Look for tournaments saved in this browser (or online) that are missing from your list and bring them back.',
+    savePageCopy: 'Download a copy of this whole page with your tournaments saved inside it.',
+    exportBackup: 'Download all your tournaments as one backup file.',
+    createNewTournament: 'Start a new empty tournament. You will be asked for its name.',
+    changePassword: 'Save the new edit password for this tournament.',
+    checkPassword: 'Check the password and switch on editing.',
+    closePasswordModal: 'Close without entering a password.',
+    removeBreak: 'Remove this break.',
+    deleteCategory: 'Delete this category and all its matches.',
+    addTeam: 'Add the team names typed in the box. Separate several with commas.',
+    removeTeam: 'Remove this team and its matches.',
+    updateCatColor: 'Use this colour for the category.',
+    clearTeamFilter: 'Stop filtering and show everything again.',
+    openScorersModal: () => inEdit() ? 'Log a goal for this match.' : 'See who scored in this match.'
+  };
+
+  // ---------- 3. by the function a field calls when it changes ----------
+  const ONCHANGE = {
+    updateCatName: 'Rename this category.',
+    updateCatFormat: 'How this category is played: round robin, with a final, with knockouts, or groups then knockouts.',
+    updateCatGroups: 'How many groups this category has.',
+    updateCatSeed: 'Who plays who in the semi-finals.',
+    updateCatColor: 'Pick any colour for this category.',
+    updateTeamGroup: 'Move this team to another group.',
+    updateBreak: el => {
+      const f = (/updateBreak\(\s*\d+\s*,\s*'(\w+)'/.exec(el.getAttribute('onchange') || '') || [])[1];
+      return f === 'label' ? 'The name of this break.' : f === 'start' ? 'The time this break starts.' : f === 'min' ? 'How many minutes this break lasts.' : '';
+    }
+  };
+
+  // ---------- 4. by class or data attribute (first match wins) ----------
+  const RULES = [
+    // status, moving, swapping
+    ['.status-btn[data-status="ongoing"]', 'Mark this match as being played now. It starts the match timer. Press again to clear.'],
+    ['.status-btn[data-status="completed"]', 'Mark this match as finished. Press again to clear.'],
+    ['.move-btn[data-dir="-1"]', 'Move this match one time slot earlier on its court. If another match is there, the two swap places.'],
+    ['.move-btn[data-dir="1"]', 'Move this match one time slot later on its court. If another match is there, the two swap places.'],
+    ['.unpin-btn', 'Put this match back at its automatic time.'],
+    ['.flip-btn', 'Swap which team is on the left. Scores and scorers swap with them.'],
+    ['.wo-btn', el => el.classList.contains('on') ? 'Remove the walkover and clear the score.' : 'Record a walkover. The winner is recorded as 3 – 0.'],
+    // scores
+    ['.score-box', el => 'Goals scored by the team on the ' + side(el) + '.'],
+    ['.pen-box', el => 'Penalty shoot-out goals for the team on the ' + (el.dataset.pen === '2' ? 'right' : 'left') + '. Penalties cannot end level.'],
+    ['.sc-btn', el => el.dataset.step === '-1' ? 'Take one goal off this score.' : 'Add one goal to this score.'],
+    // goals and players
+    ['[data-gadd]', 'Log a goal: who scored, who assisted and when.'],
+    ['[data-gdel]', 'Remove this goal. The score goes down by 1.'],
+    ['[data-gtog]', 'Show or hide who scored in this match.'],
+    ['.roster-btn', 'Edit the players and shirt numbers of this team.'],
+    ['.gl-team', 'Choose this team as the one that scored.'],
+    // timers
+    ['[data-tpp]', el => /Pause/.test(el.textContent) ? 'Pause the match timer.' : 'Start the match timer.'],
+    ['[data-treset]', "Set this match's timer back to 00:00."],
+    // courts and category options
+    ['.court-chip', el => {
+      const c = el.dataset.court, ko = (el.dataset.field || '').indexOf('ko:') === 0;
+      if (c === 'all') return ko ? 'Use the same courts as the rest of this category.' : 'Let this category play on any court.';
+      return 'Play on court ' + c + '. Select more than one to allow several courts.';
+    }],
+    ['.color-dot', 'Use this colour for the category.'],
+    ['.pl-sel', 'Extra matches for teams outside the top 4 (7th/8th, 5th/6th ...).'],
+    ['.team-name-ta', 'Team name. Edit it and press Enter to save.'],
+    // home screen
+    ['[data-banner]', 'Choose a picture for the top of the Home screen.'],
+    ['[data-bannerrm]', 'Remove the Home screen picture.'],
+    ['[data-pic]', 'Choose a cover picture for this tournament.'],
+    ['[data-picrm]', 'Remove the picture of this tournament.'],
+    ['[data-bk1]', 'Download a backup of only this tournament.'],
+    ['.contact-btn', 'Contact us on Instagram.'],
+    ['.dt-btn[data-dt="toggle"]', 'Show or hide the list of tips.'],
+    ['.dt-btn[data-dt="reset"]', 'Put the example back to how it started. Your changes to it are lost.'],
+    // top scorers tab
+    ['[data-sm="cat"]', 'Top scorers of each category.'],
+    ['[data-sm="team"]', 'Top scorers of each team.'],
+    // schedule builder
+    ['[data-tab="t"]', 'Add or change categories and teams.'],
+    ['[data-tab="s"]', 'Place matches in time slots.'],
+    ['[data-act="on"]', 'Turn on manual mode: you choose each match instead of the app creating them.'],
+    ['[data-act="off"]', 'Go back to matches the app creates by itself.'],
+    ['[data-act="close"]', 'Close the schedule builder.'],
+    ['[data-act="add"]', 'Add the chosen match to the list.'],
+    ['[data-act="all"]', 'Add every match that is still missing from the round robin.'],
+    ['[data-act="up"]', 'Move this match earlier in the list.'],
+    ['[data-act="down"]', 'Move this match later in the list.'],
+    ['[data-act="del"]', 'Remove this match.'],
+    ['[data-act="addcat"]', 'Create a category with this name.'],
+    ['[data-act="delcat"]', 'Delete this category and its matches.'],
+    ['[data-act="addt"]', 'Add the typed team names. Separate several with commas.'],
+    ['[data-act="delt"]', 'Remove this team and its matches.'],
+    ['[data-act="blank"]', 'Create empty time slots from your Setup times, then fill them in yourself.'],
+    ['[data-act="keep"]', 'Create the time slots and keep the current matches where they are now.'],
+    ['[data-act="clr"]', 'Empty this slot.'],
+    ['[data-act="addday"]', 'Add another day of time slots.'],
+    ['[data-act="rmday"]', 'Remove the last day. It must be empty.'],
+    ['[data-act="auto"]', 'Stop choosing matches by hand and let the app create the schedule again.'],
+    ['select[data-k="c"]', 'The category of this match.'],
+    ['select[data-k="st"]', 'The group or knockout round of this match.'],
+    ['select[data-k="a"]', 'The first team.'],
+    ['select[data-k="b"]', 'The second team.'],
+    ['[data-k="cname"]', 'Rename this category.'],
+    ['[data-k="cfmt"]', 'How this category is played.'],
+    ['[data-k="cgrp"]', 'How many groups this category has.'],
+    ['[data-k="tgrp"]', 'The group this team plays in.'],
+    // windows
+    ['[data-snap]', 'Make a link that shows the scores as they are now. It will not update.'],
+    ['[data-r]', 'Bring the ticked tournaments back to your list.'],
+    ['[data-cp]', 'Copy the link.'],
+    ['[data-cancel], [data-c], [data-n]', 'Close this window without making changes.'],
+    ['[data-save], [data-s]', 'Save and close.']
+  ];
+
+  // ---------- 5. a few by the exact words on the button ----------
+  const BY_TEXT = {
+    'Import backup': 'Load tournaments from a backup file you downloaded earlier.'
+  };
+
+  const ID_GOAL = /^(gl|ge)(Player|Assist|Min|Sec)$/;
+  const GOAL_TEXT = { Player: 'The player who scored.', Assist: 'Who set up the goal (optional).', Min: 'The minute of the goal.', Sec: 'The second of the goal.' };
+
+  function describe(el) {
+    if (el.id) {
+      const t = BY_ID[el.id];
+      if (t) return val(t, el);
+      const g = ID_GOAL.exec(el.id);
+      if (g) return GOAL_TEXT[g[2]];
+      for (const [p, txt] of BY_PREFIX) if (el.id.indexOf(p) === 0) return txt;
+    }
+    const oc = ONCLICK[fnName(el, 'onclick')];
+    if (oc) return val(oc, el);
+    const ch = ONCHANGE[fnName(el, 'onchange')];
+    if (ch) { const v = val(ch, el); if (v) return v; }
+    for (const [sel, txt] of RULES) if (el.matches(sel)) return val(txt, el);
+    const own = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (BY_TEXT[own]) return BY_TEXT[own];
+    return '';
+  }
 
   const SELECTOR = "button, input, select, textarea, a, [role='button'], [title], [data-tip], .court-chip, .color-dot";
 
@@ -7621,20 +7799,16 @@ function switchMainView(view) {
   document.body.appendChild(tip);
 
   function textFor(el) {
-    // move a native title into data-tip, so the browser's own plain tooltip does not appear as well
+    // move a native title into data-tip so the browser's own plain tooltip does not appear as well
     if (el.hasAttribute('title')) {
       if (!el.dataset.tip) el.dataset.tip = el.getAttribute('title');
       el.removeAttribute('title');
     }
-    if (el.id && DESCRIPTIONS[el.id]) return DESCRIPTIONS[el.id];
+    const d = describe(el);
+    if (d) return d;
     if (el.dataset.tip) return el.dataset.tip;
     const aria = el.getAttribute('aria-label');
     if (aria) return aria;
-    if (el.labels && el.labels.length) return el.labels[0].textContent.replace(/\s+/g, ' ').trim();
-    if (el.matches("button, a, [role='button']")) {
-      const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
-      if (t && t.length <= 40) return 'Click to: ' + t;
-    }
     return '';
   }
 
@@ -7683,6 +7857,7 @@ function switchMainView(view) {
   // the page redraws a lot: drop the tooltip if its control has been replaced
   setInterval(() => { if (cur && !cur.isConnected) hide(); }, 400);
 })();
+
         
 </script>
 
