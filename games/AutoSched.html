@@ -51,8 +51,11 @@ header{
 .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
 
 main{flex:1;display:grid;grid-template-columns:340px minmax(0,1fr);min-height:0}
+body.sidebar-collapsed main{grid-template-columns:minmax(0,1fr)}
+body.sidebar-collapsed .panel{display:none}
 @media (max-width:820px){
   main{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  body.sidebar-collapsed main{grid-template-columns:1fr;grid-template-rows:1fr}
   .panel{max-height:52vh}
 }
 .panel{
@@ -61,6 +64,26 @@ main{flex:1;display:grid;grid-template-columns:340px minmax(0,1fr);min-height:0}
 }
 .card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px}
 .card h2{margin:0 0 9px;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--dim);font-weight:600}
+
+/* ---------- right column: dates + slider + calendar ---------- */
+.cal-col{display:flex;flex-direction:column;min-height:0;min-width:0}
+.add-drawer{
+  flex:none;background:var(--panel2);border-bottom:1px solid var(--line);
+  display:flex;flex-direction:column;
+}
+.add-drawer .drawer-handle{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  height:40px;width:100%;padding:0 12px;cursor:pointer;user-select:none;
+  background:none;border:none;color:var(--dim);
+  font-size:11px;letter-spacing:.8px;text-transform:uppercase;font-weight:600;
+}
+.add-drawer .drawer-handle:hover{color:var(--txt)}
+.add-drawer .drawer-handle .arrow{font-size:10px}
+.add-drawer .drawer-body{
+  overflow-y:auto;padding:0 12px 12px;border-top:1px solid var(--line);
+  max-height:52vh;
+}
+.add-drawer.collapsed .drawer-body{display:none}
 
 .form{display:flex;flex-direction:column;gap:8px}
 input,select,textarea{
@@ -128,9 +151,9 @@ select:disabled{opacity:.45}
 .sugRow button.go, .reqRow button.go{ background:var(--accent); border-color:var(--accent); color:#fff; }
 .sugRow button.danger, .reqRow button.danger{ color:var(--danger); border-color:rgba(248,81,73,.35); }
 
-.cal{overflow:auto;min-height:0;position:relative;background:var(--bg)}
+.cal{overflow:auto;min-height:0;flex:1;position:relative;background:var(--bg)}
 .cal-head{
-  position:sticky;top:0;z-index:5;display:grid;
+  flex:none;display:grid;
   grid-template-columns:54px repeat(7,minmax(0,1fr));
   background:var(--panel);border-bottom:1px solid var(--line);
 }
@@ -216,12 +239,21 @@ hr{border:none;border-top:1px solid var(--line);margin:12px 0}
   pointer-events:none;z-index:1000;
 }
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+body.sidebar-collapsed #addCard,
+body.sidebar-collapsed #spaces,
+body.sidebar-collapsed #btnClearSchedule,
+body.sidebar-collapsed #btnSettings,
+body.sidebar-collapsed #btnAccount,
+body.sidebar-collapsed .weeknav:has(#viewPicker){display:none}
+  
 </style>
 </head>
 <body>
 
 <header>
   <div class="brand">Auto<span>Sched</span></div>
+  <button class="navbtn" id="btnSidebar" title="Hide sidebar">◀</button>
   <div class="weeknav">
     <button class="navbtn" id="prevWeek">‹</button>
     <button class="navbtn" id="todayBtn">Today</button>
@@ -248,7 +280,7 @@ hr{border:none;border-top:1px solid var(--line);margin:12px 0}
 </header>
 
 <main>
-  <aside class="panel">
+  <aside class="panel" id="sidebarPanel">
     <div class="card" id="suggestionsCard" style="display:none">
       <h2>Suggestions for you</h2>
       <div id="suggestionsList"></div>
@@ -256,40 +288,6 @@ hr{border:none;border-top:1px solid var(--line);margin:12px 0}
     <div class="card" id="requestsCard" style="display:none">
       <h2>Access requests</h2>
       <div id="requestsList"></div>
-    </div>
-
-    <div class="card" id="addCard">
-      <h2>Add an item</h2>
-      <div class="form">
-        <input id="title" placeholder="What needs doing?" maxlength="80">
-        <div class="row">
-          <select id="space"></select>
-          <input id="dur" type="number" min="5" step="5" value="60" title="Minutes">
-        </div>
-        <div class="row">
-          <select id="prio">
-            <option value="3">High</option>
-            <option value="2" selected>Normal</option>
-            <option value="1">Low</option>
-          </select>
-          <label class="check"><input type="checkbox" id="split"> Can split</label>
-        </div>
-        <label class="check"><input type="checkbox" id="repeat" checked> Repeat on every selected day</label>
-        <label class="field">Deadline (optional)
-          <input type="datetime-local" id="deadline">
-        </label>
-        <label class="field">Start time — leave empty for “any time in window”
-          <input type="time" id="atTime">
-        </label>
-        <div class="row">
-          <label class="field">Not before<select id="wStart"></select></label>
-          <label class="field">Not after<select id="wEnd"></select></label>
-        </div>
-        <div class="field">Days
-          <div class="days" id="days"></div>
-        </div>
-        <button type="button" id="addBtn" class="primary">Add &amp; auto-schedule</button>
-      </div>
     </div>
 
     <div class="card" id="suggestCard" style="display:none">
@@ -325,9 +323,51 @@ hr{border:none;border-top:1px solid var(--line);margin:12px 0}
     </div>
   </aside>
 
-  <section class="cal" id="cal">
+  <section class="cal-col">
     <div class="cal-head" id="calHead"></div>
-    <div class="cal-body" id="calBody"></div>
+
+    <div id="addCard" class="add-drawer collapsed">
+      <button type="button" class="drawer-handle" id="toggleAddCard" title="Expand">
+        <span>Add an item</span>
+        <span class="arrow">▲</span>
+      </button>
+      <div class="drawer-body">
+        <div class="form">
+          <input id="title" placeholder="What needs doing?" maxlength="80">
+          <div class="row">
+            <select id="space"></select>
+            <input id="dur" type="number" min="5" step="5" value="60" title="Minutes">
+          </div>
+          <div class="row">
+            <select id="prio">
+              <option value="3">High</option>
+              <option value="2" selected>Normal</option>
+              <option value="1">Low</option>
+            </select>
+            <label class="check"><input type="checkbox" id="split"> Can split</label>
+          </div>
+          <label class="check"><input type="checkbox" id="repeat" checked> Repeat on every selected day</label>
+          <label class="field">Deadline (optional)
+            <input type="datetime-local" id="deadline">
+          </label>
+          <label class="field">Start time — leave empty for “any time in window”
+            <input type="time" id="atTime">
+          </label>
+          <div class="row">
+            <label class="field">Not before<select id="wStart"></select></label>
+            <label class="field">Not after<select id="wEnd"></select></label>
+          </div>
+          <div class="field">Days
+            <div class="days" id="days"></div>
+          </div>
+          <button type="button" id="addBtn" class="primary">Add &amp; auto-schedule</button>
+        </div>
+      </div>
+    </div>
+
+    <section class="cal" id="cal">
+      <div class="cal-body" id="calBody"></div>
+    </section>
   </section>
 </main>
 
@@ -534,6 +574,8 @@ function esc(s){
 
 /* ---------- constants ---------- */
 var KEY = 'autosched.v3';
+var SIDEBAR_KEY = 'autosched.sidebarCollapsed';
+var ADDCARD_KEY = 'autosched.addCardExpanded';
 var PALETTE = ['#4f8cff','#3fb950','#d29922','#bc8cff','#f85149','#39c5cf','#ff9bce'];
 var DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 var PXPM = 48 / 60;
@@ -559,6 +601,53 @@ var store = (function(){
 function dataKey(){
   return currentUid ? (KEY + '@' + currentUid) : KEY;
 }
+
+/* ---------- sidebar toggle ---------- */
+function isSidebarCollapsed(){
+  return store.getItem(SIDEBAR_KEY) === '1';
+}
+function setSidebarCollapsed(collapsed){
+  if(collapsed) store.setItem(SIDEBAR_KEY, '1');
+  else store.removeItem(SIDEBAR_KEY);
+  applySidebarState();
+}
+function applySidebarState(){
+  var collapsed = isSidebarCollapsed();
+  document.body.classList.toggle('sidebar-collapsed', collapsed);
+  var btn = $('#btnSidebar');
+  if(btn){
+    btn.textContent = collapsed ? '▶' : '◀';
+    btn.title = collapsed ? 'Show sidebar' : 'Hide sidebar';
+  }
+}
+$('#btnSidebar').addEventListener('click', function(){
+  setSidebarCollapsed(!isSidebarCollapsed());
+});
+
+/* ---------- add-item slider (below the dates) ---------- */
+function isAddCardExpanded(){
+  return store.getItem(ADDCARD_KEY) === '1';
+}
+function setAddCardExpanded(expanded){
+  if(expanded) store.setItem(ADDCARD_KEY, '1');
+  else store.removeItem(ADDCARD_KEY);
+  applyAddCardState();
+}
+function applyAddCardState(){
+  var card = $('#addCard');
+  if(!card) return;
+  var expanded = isAddCardExpanded();
+  card.classList.toggle('collapsed', !expanded);
+  var btn = $('#toggleAddCard');
+  if(btn){
+    var arrow = btn.querySelector('.arrow');
+    if(arrow) arrow.textContent = expanded ? '▼' : '▲';
+    btn.title = expanded ? 'Minimize' : 'Expand';
+  }
+}
+$('#toggleAddCard').addEventListener('click', function(){
+  setAddCardExpanded(!isAddCardExpanded());
+});
 
 /* ---------- view helpers ---------- */
 function isOwnerView(){ return !viewingUid; }
@@ -1442,8 +1531,7 @@ function toast(msg){
   }, 1800);
 }
 
-/* ---------- in-page confirm (replaces browser confirm(), which some
-   environments silently block and returns false) ---------- */
+/* ---------- in-page confirm ---------- */
 function inPageConfirm(message, onYes, onNo){
   var dlg = document.createElement('dialog');
   var h = document.createElement('h3');
@@ -1813,7 +1901,6 @@ function computeTarget(clientX, clientY){
   return {dayIndex: idx, startMin: snapped, day: drag.days[idx]};
 }
 
-/* Reject drops that would overlap another block. */
 function findConflict(targetStart, targetEnd, draggedItem, draggedBlockStart){
   for(var i=0; i<state.items.length; i++){
     var it = state.items[i];
@@ -1830,7 +1917,6 @@ function findConflict(targetStart, targetEnd, draggedItem, draggedBlockStart){
   return null;
 }
 
-/* Same-item-other-day check. */
 function dayHasSameItem(dayKey, draggedItem, draggedBlockStart){
   var sch = SCHED.get(draggedItem.id);
   if(!sch || !sch.blocks) return false;
@@ -1903,10 +1989,8 @@ function onDragMove(e){
 
   var cal = $('#cal');
   var calRect = cal.getBoundingClientRect();
-  var headEl = $('#calHead');
-  var headBottom = headEl ? headEl.getBoundingClientRect().bottom : calRect.top;
   var edge = 30;
-  var topZone = headBottom + edge;
+  var topZone = calRect.top + edge;
   var bottomZone = calRect.bottom - edge;
   if(e.clientY < topZone) autoScrollDir = -1;
   else if(e.clientY > bottomZone) autoScrollDir = 1;
@@ -2630,7 +2714,11 @@ document.addEventListener('keydown', function(e){
      !$('#authDlg').open && !$('#accountDlg').open &&
      !$('#shareScheduleDlg').open && !$('#addSharedDlg').open){
     e.preventDefault();
-    if(canEditView()) $('#title').focus();
+    setSidebarCollapsed(false);
+    if(canEditView()){
+      if(!isAddCardExpanded()) setAddCardExpanded(true);
+      $('#title').focus();
+    }
     else if(canSuggestView()) $('#sTitle').focus();
   }
 });
@@ -2641,6 +2729,8 @@ window.addEventListener('focus', function(){
 
 /* ---------- boot ---------- */
 buildForm();
+applySidebarState();
+applyAddCardState();
 
 function loadAnonymous(){
   try { return sanitizeState(JSON.parse(store.getItem(KEY))) || defaultState(); }
