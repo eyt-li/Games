@@ -246,6 +246,14 @@ body.sidebar-collapsed #btnClearSchedule,
 body.sidebar-collapsed #btnSettings,
 body.sidebar-collapsed #btnAccount,
 body.sidebar-collapsed .weeknav:has(#viewPicker){display:none}
+
+@media (min-width:821px){
+  #addCard{border:1px solid var(--line);border-radius:10px}
+  #addCard.collapsed .drawer-body{display:block}
+  #addCard .drawer-body{max-height:none;overflow:visible;border-top:0;padding:0 11px 11px}
+  #addCard .drawer-handle{pointer-events:none}
+  #addCard .arrow{display:none}
+}
   
 </style>
 </head>
@@ -2731,6 +2739,17 @@ window.addEventListener('focus', function(){
 buildForm();
 applySidebarState();
 applyAddCardState();
+  var wideScreen = window.matchMedia('(min-width:821px)');
+function placeAddCard(){
+  var card = $('#addCard');
+  if(wideScreen.matches){
+    $('#sidebarPanel').insertBefore(card, $('#suggestCard'));
+  } else {
+    $('.cal-col').insertBefore(card, $('#cal'));
+  }
+}
+wideScreen.addEventListener('change', placeAddCard);
+placeAddCard();
 
 function loadAnonymous(){
   try { return sanitizeState(JSON.parse(store.getItem(KEY))) || defaultState(); }
