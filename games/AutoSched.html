@@ -199,6 +199,13 @@ select:disabled{opacity:.45}
 .sugRow button.go, .reqRow button.go{ background:var(--accent); border-color:var(--accent); color:#fff; }
 .sugRow button.danger, .reqRow button.danger{ color:var(--danger); border-color:rgba(248,81,73,.35); }
 
+/* ---------- full suggestion details ---------- */
+.sug-details{display:flex;flex-direction:column;gap:5px;font-size:12.5px;max-height:52vh;overflow-y:auto;margin-bottom:4px}
+.sd-row{display:flex;gap:10px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.sd-row:last-child{border-bottom:none}
+.sd-k{width:112px;flex:none;color:var(--dim);font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;font-weight:600;padding-top:1px}
+.sd-v{flex:1;word-break:break-word;color:var(--txt)}
+
 .cal{overflow:auto;min-height:0;flex:1;position:relative;background:var(--bg)}
 .cal-head{
   flex:none;display:grid;
@@ -256,7 +263,7 @@ select:disabled{opacity:.45}
 
 dialog{
   background:var(--panel);color:var(--txt);border:1px solid var(--line);
-  border-radius:12px;padding:16px;width:min(440px,94vw);
+  border-radius:12px;padding:16px;width:min(460px,94vw);
 }
 dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog h3{margin:0 0 10px;font-size:14px}
@@ -429,6 +436,16 @@ body.sidebar-collapsed #btnAccount{display:none}
   </div>
 </dialog>
 
+<dialog id="sugDetailsDlg">
+  <h3>Full suggestion</h3>
+  <div id="sugDetailsBody" class="sug-details"></div>
+  <div class="dlg-actions">
+    <button id="sugDetReject" class="danger">Reject</button>
+    <button id="sugDetClose">Close</button>
+    <button id="sugDetAccept" class="go">Accept &amp; add to schedule</button>
+  </div>
+</dialog>
+
 <dialog id="settingsDlg">
   <h3>Spaces</h3>
   <div id="spaceList"></div>
@@ -588,6 +605,8 @@ var MAX_UNDO = 50;
 var lastScrollKey = '';
 
 var displayTitles = {};
+var sugCache = new Map();
+var currentSugId = null;
 
 /* ---------- utils ---------- */
 function $(sel){ return document.querySelector(sel); }
@@ -970,6 +989,11 @@ function clampZoom(z){
   z = Number(z);
   if(!isFinite(z)) z = 1;
   return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
+}
+function spaceNameOf(id){
+  var arr = (ownState && ownState.spaces) ? ownState.spaces : (state ? state.spaces : []);
+  var found = arr.find(function(sp){ return sp.id === id; });
+  return found ? found.name : (id || '—');
 }
 
 /* ---------- scheduling ---------- */
@@ -1757,6 +1781,7 @@ function renderSuggestionsPanel(list){
   if(!list.length){ card.style.display = 'none'; el.innerHTML = ''; return; }
   card.style.display = '';
   el.innerHTML = list.map(function(s){
+    sugCache.set(s._id, s);
     return '<div class="sugRow" data-sid="' + esc(s._id) + '">' +
       '<div>' +
         '<b>' + esc(s.item && s.item.title || 'Untitled') + '</b>' +
@@ -1767,12 +1792,128 @@ function renderSuggestionsPanel(list){
         (s.note ? '<div class="meta">“' + esc(s.note) + '”</div>' : '') +
       '</div>' +
       '<div class="btncol">' +
+        '<button data-act="viewfull">View full</button>' +
         '<button class="go" data-act="accept">Accept</button>' +
         '<button class="danger" data-act="reject">Reject</button>' +
       '</div>' +
     '</div>';
   }).join('');
 }
+
+function renderSuggestionDetails(s){
+  var it = s.item || {};
+  var prio = it.priority === 3 ? 'High' : (it.priority === 2 ? 'Normal' : (it.priority === 1 ? 'Low' : '—'));
+  var daysList = (it.days || []).slice().sort(function(a,b){ return a - b; })
+                 .map(function(d){ return DAY_NAMES[d]; }).join(', ') || 'None';
+  var atTimeTxt = (it.atTime != null) ? fmtTime(it.atTime) : 'Any time in window';
+  var winTxt = fmtTime(it.windowStart) + ' – ' + fmtTime(it.windowEnd);
+  var deadlineTxt = it.deadline ? new Date(it.deadline).toLocaleString() : 'None';
+  var rows = [
+    ['Title', it.title || 'Untitled'],
+    ['Suggested by', s.fromEmail || s.fromUid || 'Unknown'],
+    ['Space', spaceNameOf(it.spaceId)],
+    ['Duration', (it.duration != null ? it.duration : '?') + ' min'],
+    ['Priority', prio],
+    ['Can split', it.splittable ? 'Yes' : 'No'],
+    ['Repeat each day', it.repeatEachDay ? 'Yes' : 'No'],
+    ['Days', daysList],
+    ['Start time', atTimeTxt],
+    ['Window', winTxt],
+    ['Deadline', deadlineTxt],
+    ['Note', s.note || '—']
+  ];
+  return rows.map(function(r){
+    return '<div class="sd-row"><div class="sd-k">' + esc(r[0]) + '</div>' +
+           '<div class="sd-v">' + esc(String(r[1])) + '</div></div>';
+  }).join('');
+}
+
+function openSuggestionDetails(sid){
+  var s = sugCache.get(sid);
+  if(!s){ toast('Suggestion not found'); return; }
+  currentSugId = sid;
+  $('#sugDetailsBody').innerHTML = renderSuggestionDetails(s);
+  $('#sugDetailsDlg').showModal();
+}
+
+async function acceptSuggestion(sid){
+  try {
+    const sref = doc(db, 'users', currentUid, 'suggestions', sid);
+    const snap = await getDoc(sref);
+    if(!snap.exists()){ toast('Suggestion gone'); refreshOwnerPanels(); return; }
+    const s = snap.data();
+    pushUndo();
+    var item = makeItem(s.item || {});
+    /* Ensure spaceId exists in owner's spaces; fall back to first space */
+    if(!ownState.spaces.some(function(sp){ return sp.id === item.spaceId; })){
+      item.spaceId = (ownState.spaces[0] && ownState.spaces[0].id) || 'personal';
+    }
+    var ex = ownState.items.find(function(x){ return x.id === item.id; });
+    if(!ex) ownState.items.push(item);
+    else if((item.updatedAt || 0) > (ex.updatedAt || 0)) Object.assign(ex, item);
+
+    if(state === ownState) state = ownState;
+    if(!cloudReady || !(await pushState(currentUid, ownState, true))) throw new Error('not saved');
+    await updateDoc(sref, { status: 'accepted', resolvedAt: Date.now() });
+    sugCache.delete(sid);
+    toast('Added to your schedule');
+    render();
+    refreshOwnerPanels();
+  } catch(err){
+    console.error(err);
+    toast('Could not accept');
+  }
+}
+
+async function rejectSuggestion(sid){
+  try {
+    await updateDoc(doc(db, 'users', currentUid, 'suggestions', sid), {
+      status: 'rejected', resolvedAt: Date.now()
+    });
+    sugCache.delete(sid);
+    refreshOwnerPanels();
+    toast('Rejected');
+  } catch(err){
+    console.error(err);
+    toast('Could not reject');
+  }
+}
+
+$('#suggestionsList').addEventListener('click', async function(e){
+  var btn = e.target.closest('button[data-act]');
+  if(!btn) return;
+  var row = btn.closest('.sugRow');
+  if(!row) return;
+  var sid = row.getAttribute('data-sid');
+  var act = btn.getAttribute('data-act');
+
+  if(act === 'viewfull'){
+    openSuggestionDetails(sid);
+    return;
+  }
+  if(act === 'reject'){
+    rejectSuggestion(sid);
+    return;
+  }
+  if(act === 'accept'){
+    acceptSuggestion(sid);
+    return;
+  }
+});
+
+$('#sugDetClose').addEventListener('click', function(){
+  $('#sugDetailsDlg').close();
+});
+$('#sugDetAccept').addEventListener('click', function(){
+  var sid = currentSugId;
+  $('#sugDetailsDlg').close();
+  if(sid) acceptSuggestion(sid);
+});
+$('#sugDetReject').addEventListener('click', function(){
+  var sid = currentSugId;
+  $('#sugDetailsDlg').close();
+  if(sid) rejectSuggestion(sid);
+});
 
 function renderRequestsPanel(list){
   var card = $('#requestsCard');
@@ -1794,48 +1935,6 @@ function renderRequestsPanel(list){
     '</div>';
   }).join('');
 }
-
-$('#suggestionsList').addEventListener('click', async function(e){
-  var btn = e.target.closest('button[data-act]');
-  if(!btn) return;
-  var row = btn.closest('.sugRow');
-  if(!row) return;
-  var sid = row.getAttribute('data-sid');
-  var act = btn.getAttribute('data-act');
-
-  if(act === 'reject'){
-    try {
-      await updateDoc(doc(db, 'users', currentUid, 'suggestions', sid), {
-        status: 'rejected', resolvedAt: Date.now()
-      });
-      refreshOwnerPanels();
-      toast('Rejected');
-    } catch(err){ console.error(err); toast('Could not reject'); }
-    return;
-  }
-
-  if(act === 'accept'){
-    try {
-      const sref = doc(db, 'users', currentUid, 'suggestions', sid);
-      const snap = await getDoc(sref);
-      if(!snap.exists()){ toast('Suggestion gone'); refreshOwnerPanels(); return; }
-      const s = snap.data();
-      pushUndo();
-      var item = makeItem(s.item || {});
-      var ex = ownState.items.find(function(x){ return x.id === item.id; });
-      if(!ex) ownState.items.push(item);
-      else if((item.updatedAt || 0) > (ex.updatedAt || 0)) Object.assign(ex, item);
-
-      if(state === ownState) state = ownState;
-      if(!cloudReady || !(await pushState(currentUid, ownState, true))) throw new Error('not saved');
-      await updateDoc(sref, { status: 'accepted', resolvedAt: Date.now() });
-      toast('Added to your schedule');
-      render();
-      refreshOwnerPanels();
-    } catch(err){ console.error(err); toast('Could not accept'); }
-    return;
-  }
-});
 
 $('#requestsList').addEventListener('click', async function(e){
   var btn = e.target.closest('button[data-act]');
@@ -2189,7 +2288,7 @@ $('#calBody').addEventListener('click', function(e){
     return;
   }
   if(!canEditView()){
-    toast('Read only — you cannot edit this schedule');
+    toast(canSuggestView() ? 'Suggest mode — use the form on the left to suggest items' : 'Read only — you cannot edit this schedule');
     return;
   }
   openItem(blk.getAttribute('data-id'));
@@ -2769,7 +2868,8 @@ document.addEventListener('keydown', function(e){
     if(/INPUT|TEXTAREA|SELECT/.test(tag)) return;
     if($('#itemDlg').open || $('#settingsDlg').open || $('#shareDlg').open ||
        $('#authDlg').open || $('#accountDlg').open ||
-       $('#shareScheduleDlg').open || $('#addSharedDlg').open) return;
+       $('#shareScheduleDlg').open || $('#addSharedDlg').open ||
+       $('#sugDetailsDlg').open) return;
     e.preventDefault();
     undo();
     return;
@@ -2777,7 +2877,8 @@ document.addEventListener('keydown', function(e){
   if(e.key === 'n' && !/INPUT|TEXTAREA|SELECT/.test(tag) &&
      !$('#itemDlg').open && !$('#settingsDlg').open && !$('#shareDlg').open &&
      !$('#authDlg').open && !$('#accountDlg').open &&
-     !$('#shareScheduleDlg').open && !$('#addSharedDlg').open){
+     !$('#shareScheduleDlg').open && !$('#addSharedDlg').open &&
+     !$('#sugDetailsDlg').open){
     e.preventDefault();
     if(canEditView() || canSuggestView()){
       if(isSidebarCollapsed()) setSidebarCollapsed(false);
@@ -2811,6 +2912,7 @@ onAuthStateChanged(auth, async function(user){
   viewingState = null;
   state = ownState = null;
   clearUndo();
+  sugCache.clear();
   $('#suggestionsCard').style.display = 'none';
   $('#requestsCard').style.display = 'none';
 
