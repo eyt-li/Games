@@ -7858,6 +7858,271 @@ function switchMainView(view) {
   setInterval(() => { if (cur && !cur.isConnected) hide(); }, 400);
 })();
 
+// ============================================================
+// PUBLIC TOURNAMENTS: everyone can view, nobody can edit from the public view
+// Paste at the very end of the main script block, just above the closing script tag.
+//
+// The old sharing stays exactly as it is (Share button: live link / snapshot link).
+// This adds a second kind:
+//   - Setup panel (Edit mode, owner only): tick "Public" and the tournament is listed in a
+//     "Public tournaments" section on the Home screen for EVERY visitor of the website.
+//   - Opening it from there gives a view-only page: no Edit button at all.
+//   - "Copy public link" gives a link (?p=...) that opens the same view-only page.
+//   - The old links (?t=...) still open the editable page, so editing still needs that link
+//     plus the tournament's edit password.
+//
+// NEEDS live sharing (Firebase). For visitors to see the list, the Firebase settings must be
+// written into the firebaseConfig object near the top of this file, not only saved in your browser.
+// ============================================================
+(function () {
+  const wrap = (name, fn) => { const orig = window[name]; window[name] = function (...a) { return fn(orig, ...a); }; };
+  const okId = s => typeof s === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(s);
+  const okImg = s => typeof s === 'string' && s.length < 400000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(s);
+  const dbOK = () => typeof db !== 'undefined' && !!db;
+
+  let viewOnlyId = '', opening = false;
+  const viewOnly = () => !!viewOnlyId && currentScheduleId === viewOnlyId;
+
+  const st = document.createElement('style');
+  st.id = 'publicTournamentStyles';
+  st.textContent = `
+    //the public view has no Edit button 
+    body.pub-view #editModeBtn { display: none !important; }
+
+    #publicSection { margin-top: 28px; }
+    #publicSection h2 { font-size: 18px; font-weight: 800; color: #111827; margin: 0; }
+    #publicSection .pub-sub { font-size: 13px; color: #6b7280; margin: 2px 0 12px; }
+    .pub-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; cursor: pointer;
+      display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.05); transition: box-shadow .15s; }
+    .pub-card:hover { box-shadow: 0 4px 14px rgba(0,0,0,.1); }
+    .pub-card img { width: 100%; height: 110px; object-fit: cover; border-radius: 6px; display: block; }
+    .pub-card .pub-name { font-weight: 800; color: #111827; font-size: 16px; }
+    .pub-card .pub-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .pub-badge { font-size: 11px; font-weight: 700; color: #1d4ed8; background: #dbeafe; border-radius: 6px; padding: 2px 8px; }
+    .pub-go { font-size: 12px; font-weight: 600; color: #059669; }
+    #pubNotice { max-width: 80rem; margin: 10px auto 0; padding: 8px 14px; background: #eff6ff; border: 1px solid #bfdbfe;
+      border-radius: 10px; font-size: 13px; color: #1e40af; }
+    @media (max-width: 639px) { #pubNotice { margin: 8px 8px 0; } }
+  `;
+  document.head.appendChild(st);
+
+  // ============================================================
+  // Links
+  // ============================================================
+  const pubLink = id => {
+    let u = location.href.split('#')[0].split('?')[0] + '?p=' + encodeURIComponent(id);
+    if (!fileHasFbConfig && activeFbConfig) u += '&fb=' + b64u.enc(activeFbConfig);
+    return u;
+  };
+  async function copyText(url, note) {
+    try { await navigator.clipboard.writeText(url); toast(note); }
+    catch (e) { linkDialog(url, note); }
+  }
+
+  // ============================================================
+  // Opening a public tournament (view only)
+  // ============================================================
+  async function openPublicTournament(id, name, trusted) {
+    if (!okId(id)) return;
+    if (!dbOK()) { toast('Public tournaments need live sharing, which is not set up on this page.'); return; }
+    if (!trusted) {                                   // opened from a link: check that it really is public
+      try {
+        const s = await db.ref('matchboard_public/' + id).once('value');
+        const v = s.val();
+        if (!v) { toast('That tournament is not public (any more).'); return; }
+        name = name || v.name;
+      } catch (e) { toast('Could not reach the online database.'); return; }
+    }
+    const own = tournamentList[id];
+    if (own && isOwner(own)) { selectTournament(id, true); return; }      // your own one just opens normally
+    if (!tournamentList[id]) tournamentList[id] = { id, name: String(name || 'Public tournament').slice(0, 80), shared: true, pub: true };
+    viewOnlyId = id; opening = true;
+    try { selectTournament(id, true); } finally { opening = false; }
+  }
+  window.openPublicTournament = openPublicTournament;
+
+  // public entries are never saved in the visitor's own list
+  wrap('saveStoredTournaments', (o, list) => {
+    const clean = {};
+    Object.keys(list || {}).forEach(k => { if (!list[k].pub) clean[k] = list[k]; });
+    return o(clean);
+  });
+  wrap('selectTournament', (o, id, force) => {
+    if (!opening) viewOnlyId = '';
+    Object.keys(tournamentList).forEach(k => { if (tournamentList[k].pub && k !== id) delete tournamentList[k]; });
+    return o(id, force);
+  });
+
+  // keep the address bar on the public (view-only) link, never on the editable one
+  function fixUrl() {
+    if (!dbOK()) return;
+    try {
+      const u = new URL(location.href);
+      if (currentView === 'tournament' && viewOnly()) {
+        u.searchParams.delete('t');
+        u.searchParams.set('p', currentScheduleId);
+        if (!fileHasFbConfig && activeFbConfig) u.searchParams.set('fb', b64u.enc(activeFbConfig));
+      } else u.searchParams.delete('p');
+      history.replaceState(null, '', u.toString());
+    } catch (e) { /* some previews do not allow changing the address */ }
+  }
+  wrap('switchMainView', (o, view) => {
+    if (view === 'home') {
+      viewOnlyId = '';
+      Object.keys(tournamentList).forEach(k => { if (tournamentList[k].pub) delete tournamentList[k]; });
+    }
+    const r = o(view);
+    fixUrl();
+    return r;
+  });
+
+  // Share in the public view hands out the public (view-only) link, not the editable one
+  wrap('shareLink', (o, ...a) => viewOnly()
+    ? copyText(pubLink(currentScheduleId), 'Public link copied. It opens the schedule view-only.')
+    : o(...a));
+
+  // ============================================================
+  // View-only page: notice bar + no Edit button
+  // ============================================================
+  const tabsBar = document.getElementById('tabCategory').parentElement.parentElement;
+  const notice = document.createElement('div');
+  notice.id = 'pubNotice';
+  notice.className = 'hidden';
+  notice.innerHTML = '🌍 <b>Public view.</b> You can look at this schedule but not edit it.';
+  tabsBar.parentElement.insertBefore(notice, tabsBar);
+
+  // ============================================================
+  // Setup panel option (owner only)
+  // ============================================================
+  const anchor = (document.getElementById('lockMoves') || document.getElementById('trackScorers') || document.getElementById('koEnd')).closest('div');
+  anchor.insertAdjacentHTML('afterend', `
+    <div id="publicOpt">
+      <label class="flex items-center gap-2 text-xs font-medium text-gray-700 cursor-pointer">
+        <input type="checkbox" id="makePublic" style="width:16px;height:16px">
+        🌍 Public (everyone can view it)
+      </label>
+      <p class="text-xs text-gray-500 mt-1">Shows this tournament on the Home screen for every visitor. They can only view it, not edit it. The private link still works as before.</p>
+      <button type="button" id="copyPublicLink" class="btn mt-1 hidden">Copy public link</button>
+    </div>`);
+  const opt = document.getElementById('publicOpt');
+  const chk = document.getElementById('makePublic');
+  const copyBtn = document.getElementById('copyPublicLink');
+
+  function syncOpt() {
+    const t = tournamentList[currentScheduleId];
+    opt.style.display = (t && isOwner(t) && currentScheduleId !== 'tourn_example') ? '' : 'none';
+    chk.checked = !!(t && t.isPublic);
+    chk.disabled = !editMode;
+    copyBtn.classList.toggle('hidden', !(t && t.isPublic));
+  }
+  copyBtn.onclick = () => copyText(pubLink(currentScheduleId), 'Public link copied. Anyone who opens it can view but not edit.');
+
+  chk.addEventListener('change', async () => {
+    const want = chk.checked, id = currentScheduleId, t = tournamentList[id];
+    if (!editMode || !t || !isOwner(t)) { chk.checked = !want; return; }
+    if (!dbOK()) { chk.checked = false; toast('Public tournaments need live sharing. Use Share to set it up first.'); return; }
+    if (typeof loaded !== 'undefined' && !loaded) { chk.checked = !want; toast('Still loading. Try again in a moment.'); return; }
+    try {
+      if (want) {
+        await db.ref('matchboard/' + id).set(JSON.parse(JSON.stringify(state)));                      // make sure the latest data is online
+        await db.ref('matchboard_list/' + id).update({ id, name: state.tName, owner: MY_ID });
+        await db.ref('matchboard_public/' + id).set({ id, name: state.tName, owner: MY_ID, ts: firebase.database.ServerValue.TIMESTAMP });
+        t.isPublic = true;
+        toast('Public. It now shows on the Home screen for everyone, view only.');
+      } else {
+        await db.ref('matchboard_public/' + id).remove();
+        delete t.isPublic;
+        toast('No longer public.');
+      }
+      saveStoredTournaments(tournamentList);
+    } catch (e) { chk.checked = !want; toast('Could not reach Firebase: ' + (e.message || e)); }
+    syncOpt();
+  });
+
+  // renaming a public tournament renames its public listing too
+  document.getElementById('tNameInput').addEventListener('change', () => {
+    const t = tournamentList[currentScheduleId];
+    if (!editMode || !dbOK() || !t || !t.isPublic || !isOwner(t)) return;
+    const name = state.tName;
+    try {
+      db.ref('matchboard_public/' + currentScheduleId).update({ name });
+      db.ref('matchboard_list/' + currentScheduleId).update({ name });
+    } catch (e) {}
+  });
+
+  wrap('render', o => {
+    o();
+    const v = viewOnly();
+    document.body.classList.toggle('pub-view', v);
+    notice.classList.toggle('hidden', !v);
+    syncOpt();
+  });
+
+  // ============================================================
+  // Home screen: "Public tournaments"
+  // ============================================================
+  const sec = document.createElement('div');
+  sec.id = 'publicSection';
+  sec.className = 'hidden';
+  sec.innerHTML = `<h2>🌍 Public tournaments</h2><p class="pub-sub">Open to everyone. You can view these, but not edit them.</p>
+    <div id="publicGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>`;
+  document.getElementById('tournamentsGrid').insertAdjacentElement('afterend', sec);
+  const pgrid = document.getElementById('publicGrid');
+  pgrid.addEventListener('click', e => {
+    const c = e.target.closest('[data-pid]');
+    if (c) openPublicTournament(c.dataset.pid, c.dataset.pname, true);
+  });
+
+  let pubData = null, listData = null;
+  function renderPublic() {
+    if (!dbOK() || pubData === null || listData === null) { sec.classList.add('hidden'); return; }
+    // tidy up: remove my own public entries whose tournament no longer exists
+    Object.keys(pubData).forEach(id => {
+      const p = pubData[id];
+      if (p && p.owner === MY_ID && !listData[id]) { try { db.ref('matchboard_public/' + id).remove(); } catch (e) {} }
+    });
+    const items = Object.keys(pubData)
+      .filter(id => okId(id) && pubData[id] && listData[id] && !(tournamentList[id] && isOwner(tournamentList[id])))
+      .map(id => ({
+        id,
+        name: String(listData[id].name || pubData[id].name || 'Tournament').slice(0, 80),
+        img: okImg(listData[id].img) ? listData[id].img : '',
+        ts: +pubData[id].ts || 0
+      }))
+      .sort((a, b) => b.ts - a.ts);
+    sec.classList.toggle('hidden', !items.length);
+    pgrid.innerHTML = items.map(t => `
+      <div class="pub-card" data-pid="${esc(t.id)}" data-pname="${esc(t.name)}">
+        ${t.img ? `<img src="${t.img}" alt="">` : ''}
+        <div class="pub-name">${esc(t.name)}</div>
+        <div class="pub-foot"><span class="pub-badge">🌍 Public · view only</span><span class="pub-go">View schedule &rarr;</span></div>
+      </div>`).join('');
+  }
+  if (dbOK()) {
+    db.ref('matchboard_public').on('value', s => { pubData = s.val() || {}; renderPublic(); });
+    db.ref('matchboard_list').on('value', s => { listData = s.val() || {}; renderPublic(); });
+  }
+
+  // a small "Public" badge on your own cards
+  wrap('renderHome', o => {
+    o();
+    document.querySelectorAll('#tournamentsGrid > div').forEach(card => {
+      const m = /selectTournament\('([^']+)'\)/.exec(card.getAttribute('onclick') || '');
+      const t = m && tournamentList[m[1]];
+      const row = card.querySelector('.flex.items-center.gap-1');
+      if (t && t.isPublic && row && !row.querySelector('.pub-badge')) row.insertAdjacentHTML('afterbegin', '<span class="pub-badge">🌍 Public</span>');
+    });
+    renderPublic();
+  });
+
+  // ============================================================
+  // Start up: a public link (?p=...) opens the view-only page
+  // ============================================================
+  const pid = new URLSearchParams(location.search).get('p');
+  if (pid && okId(pid)) openPublicTournament(pid, '', false);
+  else if (currentView === 'home') renderHome(); else render();
+})();
+  
         
 </script>
 
