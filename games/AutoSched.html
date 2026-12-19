@@ -50,6 +50,28 @@ header{
 .chip:hover{border-color:#37424f;color:var(--txt)}
 .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
 
+/* ---------- prominent Viewing bar ---------- */
+.viewbar{
+  display:flex;align-items:center;gap:6px;
+  background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+  padding:3px 6px 3px 10px;
+}
+.viewbar.active{
+  border-color:var(--accent);
+  background:rgba(79,140,255,.12);
+}
+.viewlabel{
+  font-size:11.5px;color:var(--dim);white-space:nowrap;
+  font-weight:600;letter-spacing:.3px;text-transform:uppercase;
+}
+.viewselect{
+  background:#101620;border:1px solid var(--line);border-radius:7px;
+  height:30px;padding:0 8px;font-size:13px;color:var(--txt);
+  min-width:170px;max-width:240px;cursor:pointer;outline:none;
+}
+.viewselect:focus{border-color:var(--accent)}
+.viewselect.on{border-color:var(--accent);color:#fff;background:rgba(79,140,255,.2)}
+
 main{flex:1;display:grid;grid-template-columns:340px minmax(0,1fr);min-height:0;position:relative}
 body.sidebar-collapsed main{grid-template-columns:minmax(0,1fr)}
 body.sidebar-collapsed .panel{display:none}
@@ -270,14 +292,22 @@ body.sidebar-collapsed #addCard,
 body.sidebar-collapsed #spaces,
 body.sidebar-collapsed #btnClearSchedule,
 body.sidebar-collapsed #btnSettings,
-body.sidebar-collapsed #btnAccount,
-body.sidebar-collapsed .weeknav:has(#viewPicker){display:none}
+body.sidebar-collapsed #btnAccount{display:none}
 </style>
 </head>
 <body>
 
 <header>
   <div class="brand">Auto<span>Sched</span></div>
+
+  <div class="viewbar" id="viewBar">
+    <span class="viewlabel">Viewing:</span>
+    <select id="viewPicker" class="viewselect" title="Switch schedule">
+      <option value="">My schedule</option>
+    </select>
+    <button class="navbtn" id="btnViewOthers" title="Request access to someone else's schedule">+ View others</button>
+  </div>
+
   <div class="weeknav">
     <button class="navbtn" id="prevWeek">‹</button>
     <button class="navbtn" id="todayBtn">Today</button>
@@ -291,12 +321,6 @@ body.sidebar-collapsed .weeknav:has(#viewPicker){display:none}
     <button class="navbtn" id="zoomIn" title="Zoom in">+</button>
   </div>
   <button class="navbtn" id="undoBtn" title="Undo (Ctrl+Z)" disabled>↶</button>
-  <div class="weeknav">
-    <span class="weeklabel">View:</span>
-    <select id="viewPicker" class="navbtn" style="min-width:150px;height:30px;padding:0 6px">
-      <option value="">My schedule</option>
-    </select>
-  </div>
   <div id="spaces"></div>
   <button class="navbtn danger" id="btnClearSchedule" title="Clear all items">Clear</button>
   <button class="navbtn" id="btnSettings" title="Spaces & settings">⚙</button>
@@ -350,26 +374,9 @@ body.sidebar-collapsed .weeknav:has(#viewPicker){display:none}
       <div id="requestsList"></div>
     </div>
 
-    <div class="card" id="suggestCard" style="display:none">
-      <h2>Suggest an item</h2>
-      <div class="form">
-        <input id="sTitle" placeholder="What should they do?" maxlength="80">
-        <div class="row">
-          <input id="sDur" type="number" min="5" step="5" value="60" title="Minutes">
-          <select id="sPrio">
-            <option value="3">High</option>
-            <option value="2" selected>Normal</option>
-            <option value="1">Low</option>
-          </select>
-        </div>
-        <input id="sNote" placeholder="Note (optional)" maxlength="200">
-        <button id="sSuggestBtn" class="primary">Send suggestion</button>
-      </div>
-    </div>
-
     <div class="card" id="readonlyNote" style="display:none">
       <h2>Read only</h2>
-      <div class="empty">You can view this schedule but not change it.</div>
+      <div id="readonlyText" class="empty">You can view this schedule but not change it.</div>
     </div>
 
     <div class="card">
@@ -494,7 +501,7 @@ body.sidebar-collapsed .weeknav:has(#viewPicker){display:none}
 
 <dialog id="shareScheduleDlg">
   <h3>Share my schedule</h3>
-  <p class="sharehint">Send this code to someone. They paste it into "Add shared schedule" on their device to send you a request. You choose whether to approve and at what level.</p>
+  <p class="sharehint">Send this code to someone. They paste it into "+ View others" at the top of their screen to send you a request. You choose whether to approve and at what level.</p>
   <textarea id="shareMineOut" readonly rows="4"></textarea>
   <div class="dlg-actions">
     <button id="copyMineCode">Copy code</button>
@@ -503,10 +510,11 @@ body.sidebar-collapsed .weeknav:has(#viewPicker){display:none}
 </dialog>
 
 <dialog id="addSharedDlg">
-  <h3>Add shared schedule</h3>
-  <p class="sharehint">Paste a share code you received. A request will be sent. Once they approve, you can view their schedule.</p>
+  <h3>View someone else's schedule</h3>
+  <p class="sharehint">Paste a share code you received from them. A request will be sent for their approval. Once they approve, you can pick their schedule in the <b>Viewing</b> menu at the top left.</p>
   <textarea id="addSharedIn" rows="3" placeholder="Paste share code..."></textarea>
   <div class="dlg-actions">
+    <button id="addSharedShareMine" style="margin-right:auto">Share my code instead</button>
     <button id="addSharedClose">Cancel</button>
     <button id="doAddShared" class="go">Request access</button>
   </div>
@@ -1176,10 +1184,34 @@ function maybeScrollToDayStart(){
 function renderViewMode(){
   var owner = isOwnerView();
   var canEdit = canEditView();
+  var canSuggest = canSuggestView();
 
-  $('#addCard').style.display = canEdit ? '' : 'none';
-  $('#suggestCard').style.display = (!owner && viewingMeta && viewingMeta.access === 'suggest') ? '' : 'none';
-  $('#readonlyNote').style.display = (!owner && viewingMeta && viewingMeta.access === 'view') ? '' : 'none';
+  /* Shared Add/Suggest form: shown for own/edit and for suggest mode */
+  var showAdd = canEdit || canSuggest;
+  $('#addCard').style.display = showAdd ? '' : 'none';
+  var addH2 = $('#addCard h2');
+  if(addH2) addH2.textContent = canEdit ? 'Add an item' : 'Suggest an item';
+  var addBtn = $('#addBtn');
+  if(addBtn) addBtn.textContent = canEdit ? 'Add & auto-schedule' : 'Send suggestion';
+
+  /* Read-only / suggestion hint */
+  var rn = $('#readonlyNote');
+  var rnText = $('#readonlyText');
+  if(!owner && viewingMeta){
+    if(viewingMeta.access === 'view'){
+      rn.style.display = '';
+      rn.querySelector('h2').textContent = 'Read only';
+      rnText.textContent = 'You can view this schedule but not change it.';
+    } else if(viewingMeta.access === 'suggest'){
+      rn.style.display = '';
+      rn.querySelector('h2').textContent = 'Suggest mode';
+      rnText.textContent = 'Items you add above are sent to the owner for approval.';
+    } else {
+      rn.style.display = 'none';
+    }
+  } else {
+    rn.style.display = 'none';
+  }
 
   if(!owner){
     $('#suggestionsCard').style.display = 'none';
@@ -1368,7 +1400,7 @@ function renderList(){
 /* ---------- view picker + date jump ---------- */
 function renderViewPicker(){
   var sel = $('#viewPicker');
-  var html = '<option value="">My schedule</option>';
+  var html = '<option value="">' + (currentUid ? 'My schedule' : 'My schedule (local)') + '</option>';
   if(currentUid){
     getSharedList().forEach(function(s){
       html += '<option value="' + esc(s.uid) + '">' + esc(s.email || s.uid) + '</option>';
@@ -1376,6 +1408,9 @@ function renderViewPicker(){
   }
   sel.innerHTML = html;
   sel.value = viewingUid || '';
+  var bar = $('#viewBar');
+  if(bar) bar.classList.toggle('active', !!viewingUid);
+  if(sel) sel.classList.toggle('on', !!viewingUid);
 }
 
 function syncJumpDate(){
@@ -1426,7 +1461,7 @@ async function setViewing(uidOrNull){
     else if((d.viewers || []).indexOf(currentUid) >= 0) access = 'view';
 
     if(!access){
-      toast('Waiting for their approval');
+      toast('Waiting for approval — they must accept your request first');
       renderViewPicker();
       return;
     }
@@ -1564,18 +1599,15 @@ function inPageConfirm(message, onYes, onNo){
   setTimeout(function(){ try { cancel.focus(); } catch(e){} }, 20);
 }
 
-/* ---------- ADD ITEM ---------- */
-function addItem(){
-  if(!state) return;
-  if(!canEditView()){ toast('Read only'); return; }
-
+/* ---------- shared form reading ---------- */
+function readAddForm(){
   var titleEl = $('#title');
   var title = titleEl.value.trim();
   if(!title){
     titleEl.focus();
     titleEl.style.borderColor = 'var(--danger)';
     setTimeout(function(){ titleEl.style.borderColor = ''; }, 1200);
-    return;
+    return null;
   }
 
   var days = [];
@@ -1586,10 +1618,9 @@ function addItem(){
   if(!days.length) days = [0,1,2,3,4,5,6];
 
   var spaceId = $('#space').value || (state.spaces[0] && state.spaces[0].id) || 'personal';
-
   var atv = $('#atTime').value;
 
-  var item = makeItem({
+  return makeItem({
     title: title,
     spaceId: spaceId,
     duration: Math.max(5, parseInt($('#dur').value, 10) || 60),
@@ -1602,11 +1633,10 @@ function addItem(){
     windowEnd: parseInt($('#wEnd').value, 10),
     days: days
   });
+}
 
-  pushUndo();
-  state.items.push(item);
-
-  titleEl.value = '';
+function resetAddForm(){
+  $('#title').value = '';
   $('#dur').value = '60';
   $('#split').checked = false;
   $('#repeat').checked = true;
@@ -1614,15 +1644,60 @@ function addItem(){
   $('#deadline').value = '';
   $('#prio').value = '2';
   syncWindowEnabled();
+}
+
+/* ---------- ADD ITEM (own or editor) ---------- */
+function addItem(){
+  if(!state) return;
+  if(!canEditView()){ toast('Read only'); return; }
+
+  var item = readAddForm();
+  if(!item) return;
+
+  pushUndo();
+  state.items.push(item);
+  resetAddForm();
 
   render();
   toast('Added: ' + titleOf(item));
-  titleEl.focus();
+  $('#title').focus();
 }
 
-$('#addBtn').addEventListener('click', addItem);
+/* ---------- SUGGEST ITEM (peer suggest access) ---------- */
+function suggestItem(){
+  if(!state || !viewingUid || !canSuggestView()) return;
+
+  var item = readAddForm();
+  if(!item) return;
+
+  resetAddForm();
+
+  addDoc(collection(db, 'users', viewingUid, 'suggestions'), {
+    fromUid: currentUid,
+    fromEmail: auth.currentUser ? auth.currentUser.email : null,
+    item: item,
+    note: null,
+    status: 'pending',
+    createdAt: Date.now(),
+    resolvedAt: null
+  }).then(function(){
+    toast('Suggestion sent: ' + item.title);
+  }).catch(function(e){
+    console.error(e);
+    toast('Could not send suggestion');
+  });
+}
+
+$('#addBtn').addEventListener('click', function(){
+  if(canEditView()) addItem();
+  else if(canSuggestView()) suggestItem();
+});
 $('#title').addEventListener('keydown', function(e){
-  if(e.key === 'Enter'){ e.preventDefault(); addItem(); }
+  if(e.key === 'Enter'){
+    e.preventDefault();
+    if(canEditView()) addItem();
+    else if(canSuggestView()) suggestItem();
+  }
 });
 
 /* ---------- CLEAR SCHEDULE ---------- */
@@ -1641,37 +1716,6 @@ $('#btnClearSchedule').addEventListener('click', function(){
     render();
     toast('Cleared ' + n + ' item' + (n === 1 ? '' : 's'));
   });
-});
-
-/* ---------- SUGGESTIONS (peer) ---------- */
-$('#sSuggestBtn').addEventListener('click', async function(){
-  if(!viewingUid || !canSuggestView()) return;
-  var title = $('#sTitle').value.trim();
-  if(!title){ toast('Enter a title'); $('#sTitle').focus(); return; }
-  var dur = Math.max(5, parseInt($('#sDur').value, 10) || 60);
-  var prio = parseInt($('#sPrio').value, 10) || 2;
-  var note = $('#sNote').value.trim() || null;
-  var item = makeItem({ title: title, duration: dur, priority: prio });
-
-  try {
-    await addDoc(collection(db, 'users', viewingUid, 'suggestions'), {
-      fromUid: currentUid,
-      fromEmail: auth.currentUser ? auth.currentUser.email : null,
-      item: item,
-      note: note,
-      status: 'pending',
-      createdAt: Date.now(),
-      resolvedAt: null
-    });
-    $('#sTitle').value = '';
-    $('#sDur').value = '60';
-    $('#sPrio').value = '2';
-    $('#sNote').value = '';
-    toast('Suggestion sent');
-  } catch(e){
-    console.error(e);
-    toast('Could not send suggestion');
-  }
 });
 
 /* ---------- OWNER PANELS ---------- */
@@ -1717,7 +1761,9 @@ function renderSuggestionsPanel(list){
       '<div>' +
         '<b>' + esc(s.item && s.item.title || 'Untitled') + '</b>' +
         '<div class="meta">from ' + esc(s.fromEmail || s.fromUid || '?') +
-          ' · ' + (s.item && s.item.duration || '?') + 'm</div>' +
+          ' · ' + (s.item && s.item.duration || '?') + 'm' +
+          (s.item && s.item.atTime != null ? ' · at ' + fmtTime(s.item.atTime) : '') +
+        '</div>' +
         (s.note ? '<div class="meta">“' + esc(s.note) + '”</div>' : '') +
       '</div>' +
       '<div class="btncol">' +
@@ -1737,7 +1783,7 @@ function renderRequestsPanel(list){
     return '<div class="reqRow" data-requid="' + esc(r.fromUid) + '">' +
       '<div>' +
         '<b>' + esc(r.fromEmail || r.fromUid) + '</b>' +
-        '<div class="meta">wants to see your schedule</div>' +
+        '<div class="meta">wants to view your schedule</div>' +
       '</div>' +
       '<div class="btncol">' +
         '<button class="go" data-act="view">View</button>' +
@@ -2169,9 +2215,33 @@ $('#jumpDate').addEventListener('change', function(){
   render();
 });
 
-/* ---------- view picker ---------- */
+/* ---------- view picker + view others ---------- */
 $('#viewPicker').addEventListener('change', function(){
   setViewing(this.value || null);
+});
+
+$('#btnViewOthers').addEventListener('click', function(){
+  if(!auth.currentUser){
+    toast('Sign in first to view or share schedules');
+    openAuth();
+    return;
+  }
+  $('#addSharedIn').value = '';
+  $('#addSharedDlg').showModal();
+  setTimeout(function(){ $('#addSharedIn').focus(); }, 30);
+});
+
+$('#addSharedShareMine').addEventListener('click', function(){
+  $('#addSharedDlg').close();
+  if(!currentUid){ openAuth(); return; }
+  var code = encodeShare({
+    v: 1,
+    type: 'schedule-share',
+    uid: currentUid,
+    email: auth.currentUser ? auth.currentUser.email : ''
+  });
+  $('#shareMineOut').value = code;
+  $('#shareScheduleDlg').showModal();
 });
 
 /* ---------- item dialog ---------- */
@@ -2520,7 +2590,7 @@ async function requestAccessFromCode(code){
       fromEmail: auth.currentUser ? auth.currentUser.email : null,
       createdAt: Date.now()
     });
-    alert('Request sent. Once they approve, you can view their schedule.');
+    alert('Request sent. Once they approve, pick their schedule in the Viewing menu at the top left.');
     renderViewPicker();
   } catch(e){
     console.error(e);
@@ -2709,11 +2779,10 @@ document.addEventListener('keydown', function(e){
      !$('#authDlg').open && !$('#accountDlg').open &&
      !$('#shareScheduleDlg').open && !$('#addSharedDlg').open){
     e.preventDefault();
-    if(canEditView()){
+    if(canEditView() || canSuggestView()){
       if(isSidebarCollapsed()) setSidebarCollapsed(false);
       $('#title').focus();
     }
-    else if(canSuggestView()) $('#sTitle').focus();
   }
 });
 
