@@ -7858,6 +7858,72 @@ function switchMainView(view) {
   setInterval(() => { if (cur && !cur.isConnected) hide(); }, 400);
 })();
 
+  // ============================================================
+// HIDE / SHOW THE HOME SCREEN TIPS ("New to MatchBoard?" box)
+// Paste at the very end of the main script block, just above the closing script tag.
+//
+// The box gets a "Hide tips ✕" button. When hidden, a small "💡 Show tips" button
+// stays where the box was, so the tips can always be brought back.
+// The choice is remembered in this browser.
+// ============================================================
+(function () {
+  const KEY = 'matchboard_home_tips';      // '0' = hidden
+  const wrap = (name, fn) => { const orig = window[name]; window[name] = function (...a) { return fn(orig, ...a); }; };
+
+  const st = document.createElement('style');
+  st.id = 'hideHomeTipsStyles';
+  st.textContent = `
+    #quickStart .qs-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+    #quickStart .qs-head .qs-title { margin-bottom: 0; }
+    .qs-hide { padding: 3px 11px; border-radius: 999px; border: 1px solid #6ee7b7; background: #fff; color: #065f46;
+      font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .qs-hide:hover { background: #d1fae5; }
+    .qs-show { margin: 0 0 16px; padding: 5px 13px; border-radius: 999px; border: 1px solid #6ee7b7; background: #ecfdf5; color: #065f46;
+      font-size: 12px; font-weight: 700; cursor: pointer; }
+    .qs-show:hover { background: #d1fae5; }
+  `;
+  document.head.appendChild(st);
+
+  const isOpen = () => { try { return localStorage.getItem(KEY) !== '0'; } catch (e) { return true; } };
+  const setOpen = on => { try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {} apply(); };
+
+  function apply() {
+    const box = document.getElementById('quickStart');
+    if (!box) return;
+    if (!box.dataset.hideable) {
+      box.dataset.hideable = '1';
+      const title = box.querySelector('.qs-title');
+      if (title) {
+        const head = document.createElement('div');
+        head.className = 'qs-head';
+        title.parentNode.insertBefore(head, title);
+        head.appendChild(title);
+        const hide = document.createElement('button');
+        hide.type = 'button';
+        hide.className = 'qs-hide';
+        hide.textContent = 'Hide tips ✕';
+        hide.title = 'Hide this box. You can bring it back with Show tips.';
+        hide.onclick = () => setOpen(false);
+        head.appendChild(hide);
+      }
+      const show = document.createElement('button');
+      show.type = 'button';
+      show.id = 'qsShow';
+      show.className = 'qs-show hidden';
+      show.textContent = '💡 Show tips';
+      show.title = 'Show the quick start tips again.';
+      show.onclick = () => setOpen(true);
+      box.insertAdjacentElement('afterend', show);
+    }
+    const open = isOpen();
+    box.classList.toggle('hidden', !open);
+    document.getElementById('qsShow').classList.toggle('hidden', open);
+  }
+
+  // the box is created while the Home screen is drawn, so decorate it right after every draw
+  wrap('renderHome', o => { o(); apply(); });
+  apply();
+})();
         
 </script>
 
