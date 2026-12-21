@@ -42,7 +42,7 @@ header{
 }
 .datebtn:hover{border-color:#37424f;color:var(--txt)}
 .weeklabel{font-size:12.5px;color:var(--dim);margin-left:6px;white-space:nowrap}
-#spaces{display:flex;gap:6px;flex-wrap:wrap;flex:1;justify-content:flex-end}
+#spaces{display:flex;gap:6px;flex-wrap:wrap;flex:1;justify-content:flex-end;min-width:0}
 .chip{
   background:var(--panel2);border:1px solid var(--line);border-radius:999px;
   padding:4px 12px;font-size:12.5px;color:var(--dim);
@@ -52,9 +52,10 @@ header{
 
 /* ---------- prominent Viewing bar ---------- */
 .viewbar{
-  display:flex;align-items:center;gap:6px;
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;
   background:var(--panel2);border:1px solid var(--line);border-radius:10px;
   padding:3px 6px 3px 10px;
+  min-width:0;max-width:100%;flex:0 1 auto;
 }
 .viewbar.active{
   border-color:var(--accent);
@@ -67,10 +68,12 @@ header{
 .viewselect{
   background:#101620;border:1px solid var(--line);border-radius:7px;
   height:30px;padding:0 8px;font-size:13px;color:var(--txt);
-  min-width:170px;max-width:240px;cursor:pointer;outline:none;
+  width:auto;min-width:0;max-width:210px;flex:0 1 180px;
+  cursor:pointer;outline:none;text-overflow:ellipsis;
 }
 .viewselect:focus{border-color:var(--accent)}
 .viewselect.on{border-color:var(--accent);color:#fff;background:rgba(79,140,255,.2)}
+.viewbar .navbtn{white-space:nowrap}
 
 main{flex:1;display:grid;grid-template-columns:340px minmax(0,1fr);min-height:0;position:relative}
 body.sidebar-collapsed main{grid-template-columns:minmax(0,1fr)}
@@ -149,6 +152,7 @@ input::placeholder{color:#4f5a68}
 }
 .check input{width:auto;accent-color:var(--accent)}
 select:disabled{opacity:.45}
+input:disabled{opacity:.45}
 .days{display:flex;gap:4px}
 .dchip{
   flex:1;padding:7px 0;border-radius:7px;font-size:11px;
@@ -185,15 +189,15 @@ select:disabled{opacity:.45}
 .sugRow, .reqRow{
   display:flex; align-items:flex-start; gap:8px; padding:8px;
   background:#101620; border:1px solid var(--line); border-radius:8px;
-  margin-bottom:6px; font-size:12.5px;
+  margin-bottom:6px; font-size:12.5px; min-width:0;
 }
-.sugRow>div:first-child, .reqRow>div:first-child{ flex:1; min-width:0; }
-.sugRow b, .reqRow b{ display:block; }
-.sugRow .meta, .reqRow .meta{ font-size:11px; }
+.sugRow>div:first-child, .reqRow>div:first-child{ flex:1; min-width:0; overflow-wrap:anywhere; word-break:break-word; }
+.sugRow b, .reqRow b{ display:block; overflow-wrap:anywhere; word-break:break-word; }
+.sugRow .meta, .reqRow .meta{ font-size:11px; overflow-wrap:anywhere; word-break:break-word; }
 .sugRow .btncol, .reqRow .btncol{ display:flex; flex-direction:column; gap:4px; flex:none; }
 .sugRow button, .reqRow button{
   background:var(--panel2); border:1px solid var(--line); border-radius:6px;
-  padding:4px 9px; font-size:11px; color:var(--dim);
+  padding:4px 9px; font-size:11px; color:var(--dim); white-space:nowrap;
 }
 .sugRow button:hover, .reqRow button:hover{ border-color:#37424f; color:var(--txt); }
 .sugRow button.go, .reqRow button.go{ background:var(--accent); border-color:var(--accent); color:#fff; }
@@ -204,7 +208,7 @@ select:disabled{opacity:.45}
 .sd-row{display:flex;gap:10px;border-bottom:1px solid var(--line);padding-bottom:4px}
 .sd-row:last-child{border-bottom:none}
 .sd-k{width:112px;flex:none;color:var(--dim);font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;font-weight:600;padding-top:1px}
-.sd-v{flex:1;word-break:break-word;color:var(--txt)}
+.sd-v{flex:1;overflow-wrap:anywhere;word-break:break-word;color:var(--txt)}
 
 .cal{overflow:auto;min-height:0;flex:1;position:relative;background:var(--bg)}
 .cal-head{
@@ -277,6 +281,10 @@ dialog h3{margin:0 0 10px;font-size:14px}
 .meta{font-size:12px;color:var(--dim);margin-top:6px}
 .spacerow{display:flex;align-items:center;gap:7px;margin-bottom:6px}
 .spacerow .spacename{flex:1;padding:6px 8px;font-size:12.5px}
+.spacerow .spacecolor{
+  width:28px;height:28px;padding:0;border:1px solid var(--line);border-radius:6px;
+  background:#101620;flex:none;cursor:pointer;
+}
 .iconbtn{
   background:var(--panel2);border:1px solid var(--line);border-radius:7px;
   width:30px;height:30px;display:grid;place-items:center;font-size:13px;flex:none;
@@ -460,6 +468,7 @@ body.sidebar-collapsed #btnAccount{display:none}
     <label class="field">Days ahead<input type="number" id="setHorizon" min="1" max="365"></label>
     <label class="field">Buffer (min)<input type="number" id="setBuffer" min="0" max="60" step="5"></label>
   </div>
+  <label class="check" style="margin-top:8px"><input type="checkbox" id="setGap" checked> Leave space between items (buffer)</label>
   <div class="dlg-actions"><button id="setClose" class="go">Done</button></div>
 </dialog>
 
@@ -708,10 +717,10 @@ function makeItem(o){
 
 function defaultState(){
   return {
-    settings: {dayStart: 7*60, dayEnd: 23*60, horizon: 30, buffer: 10, minChunk: 15, zoom: 1},
+    settings: {dayStart: 7*60, dayEnd: 23*60, horizon: 30, buffer: 10, addGap: true, minChunk: 15, zoom: 1},
     spaces: [
-      {id: 'personal', name: 'Personal'},
-      {id: 'home', name: 'Home'}
+      {id: 'personal', name: 'Personal', color: '#4f8cff'},
+      {id: 'home', name: 'Home', color: '#3fb950'}
     ],
     items: [
       makeItem({title:'Deep work — quarterly report', duration:180, priority:3, splittable:true, spaceId:'personal'}),
@@ -727,7 +736,7 @@ function defaultState(){
 
 function sanitizeState(s){
   if(!s || !Array.isArray(s.spaces) || !Array.isArray(s.items)) return null;
-  var d = {dayStart: 7*60, dayEnd: 23*60, horizon: 30, buffer: 10, minChunk: 15, zoom: 1};
+  var d = {dayStart: 7*60, dayEnd: 23*60, horizon: 30, buffer: 10, addGap: true, minChunk: 15, zoom: 1};
   var out = Object.assign({}, s);
   out.settings = Object.assign({}, d, s.settings || {});
   if(out.settings.dayStart === 480 && out.settings.dayEnd === 1320){
@@ -736,6 +745,7 @@ function sanitizeState(s){
   }
   if(typeof out.settings.zoom !== 'number' || !isFinite(out.settings.zoom)) out.settings.zoom = 1;
   if(!(out.settings.horizon > 0)) out.settings.horizon = 30;
+  out.settings.addGap = (out.settings.addGap !== false);
   out.weekOffset = out.weekOffset || 0;
   out.activeSpace = out.activeSpace || null;
   out.deleted = out.deleted || {};
@@ -788,7 +798,7 @@ function computeDisplayTitles(){
 function titleOf(it){
   if(!it) return '';
   var n = displayTitles[it.id];
-  return n ? (it.title + ' ' + n) : it.title;
+  return n ? (it.title + ' (' + n + ')') : it.title;
 }
 
 /* ---------- undo ---------- */
@@ -847,7 +857,7 @@ function undo(){
       return clone;
     });
     state.spaces = beforeSpaces.map(function(sp){
-      return {id: sp.id, name: sp.name, updatedAt: now};
+      return {id: sp.id, name: sp.name, color: sp.color, updatedAt: now};
     });
     state.deleted = newDeleted;
 
@@ -957,8 +967,13 @@ function setSharedList(list){
 
 /* ---------- helpers ---------- */
 function colorOf(id){
-  var i = state.spaces.findIndex(function(s){ return s.id === id; });
-  return PALETTE[(i < 0 ? 0 : i) % PALETTE.length];
+  if(state && Array.isArray(state.spaces)){
+    var sp = state.spaces.find(function(s){ return s.id === id; });
+    if(sp && sp.color) return sp.color;
+    var i = state.spaces.findIndex(function(s){ return s.id === id; });
+    return PALETTE[(i < 0 ? 0 : i) % PALETTE.length];
+  }
+  return PALETTE[0];
 }
 function dayKeyOf(d){
   return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
@@ -966,6 +981,12 @@ function dayKeyOf(d){
 function fmtTime(absMin){
   var d = new Date(absMin * 60000);
   return pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+function fmtMinutesOfDay(m){
+  m = Number(m);
+  if(!isFinite(m)) return '—';
+  m = ((Math.round(m) % 1440) + 1440) % 1440;
+  return pad(Math.floor(m/60)) + ':' + pad(m%60);
 }
 function toLocalInput(iso){
   var d = new Date(iso);
@@ -1016,6 +1037,7 @@ function freeGaps(busy, lo, hi, buffer){
 
 function scheduleAll(){
   var S = state.settings;
+  var buf = (S.addGap === false) ? 0 : (S.buffer || 0);
   var today = new Date(); today.setHours(0,0,0,0);
 
   var weekDaysNow = getWeekDays();
@@ -1111,7 +1133,7 @@ function scheduleAll(){
         var hi = Math.min(dayStartMin + it.windowEnd, deadlineMin);
         var rem = it.duration;
         if(hi - lo >= S.minChunk){
-          var gaps = freeGaps(busy, lo, hi, S.buffer);
+          var gaps = freeGaps(busy, lo, hi, buf);
           for(var gi=0; gi<gaps.length && rem>0; gi++){
             var gap = gaps[gi];
             var avail = gap.e - gap.s;
@@ -1140,7 +1162,7 @@ function scheduleAll(){
         var lo2 = dStartMin + it.windowStart;
         var hi2 = Math.min(dStartMin + it.windowEnd, deadlineMin);
         if(hi2 - lo2 < S.minChunk) continue;
-        var gaps2 = freeGaps(busy, lo2, hi2, S.buffer);
+        var gaps2 = freeGaps(busy, lo2, hi2, buf);
         for(var gi2=0; gi2<gaps2.length && rem2>0; gi2++){
           var gap2 = gaps2[gi2];
           var avail2 = gap2.e - gap2.s;
@@ -1210,7 +1232,6 @@ function renderViewMode(){
   var canEdit = canEditView();
   var canSuggest = canSuggestView();
 
-  /* Shared Add/Suggest form: shown for own/edit and for suggest mode */
   var showAdd = canEdit || canSuggest;
   $('#addCard').style.display = showAdd ? '' : 'none';
   var addH2 = $('#addCard h2');
@@ -1218,7 +1239,6 @@ function renderViewMode(){
   var addBtn = $('#addBtn');
   if(addBtn) addBtn.textContent = canEdit ? 'Add & auto-schedule' : 'Send suggestion';
 
-  /* Read-only / suggestion hint */
   var rn = $('#readonlyNote');
   var rnText = $('#readonlyText');
   if(!owner && viewingMeta){
@@ -1787,7 +1807,7 @@ function renderSuggestionsPanel(list){
         '<b>' + esc(s.item && s.item.title || 'Untitled') + '</b>' +
         '<div class="meta">from ' + esc(s.fromEmail || s.fromUid || '?') +
           ' · ' + (s.item && s.item.duration || '?') + 'm' +
-          (s.item && s.item.atTime != null ? ' · at ' + fmtTime(s.item.atTime) : '') +
+          (s.item && s.item.atTime != null ? ' · at ' + fmtMinutesOfDay(s.item.atTime) : '') +
         '</div>' +
         (s.note ? '<div class="meta">“' + esc(s.note) + '”</div>' : '') +
       '</div>' +
@@ -1805,8 +1825,8 @@ function renderSuggestionDetails(s){
   var prio = it.priority === 3 ? 'High' : (it.priority === 2 ? 'Normal' : (it.priority === 1 ? 'Low' : '—'));
   var daysList = (it.days || []).slice().sort(function(a,b){ return a - b; })
                  .map(function(d){ return DAY_NAMES[d]; }).join(', ') || 'None';
-  var atTimeTxt = (it.atTime != null) ? fmtTime(it.atTime) : 'Any time in window';
-  var winTxt = fmtTime(it.windowStart) + ' – ' + fmtTime(it.windowEnd);
+  var atTimeTxt = (it.atTime != null) ? fmtMinutesOfDay(it.atTime) : 'Any time in window';
+  var winTxt = fmtMinutesOfDay(it.windowStart) + ' – ' + fmtMinutesOfDay(it.windowEnd);
   var deadlineTxt = it.deadline ? new Date(it.deadline).toLocaleString() : 'None';
   var rows = [
     ['Title', it.title || 'Untitled'],
@@ -1844,7 +1864,6 @@ async function acceptSuggestion(sid){
     const s = snap.data();
     pushUndo();
     var item = makeItem(s.item || {});
-    /* Ensure spaceId exists in owner's spaces; fall back to first space */
     if(!ownState.spaces.some(function(sp){ return sp.id === item.spaceId; })){
       item.spaceId = (ownState.spaces[0] && ownState.spaces[0].id) || 'personal';
     }
@@ -2470,14 +2489,17 @@ $('#btnSettings').addEventListener('click', function(){
   $('#setEnd').value = String(S.dayEnd);
   $('#setHorizon').value = S.horizon;
   $('#setBuffer').value = S.buffer;
+  $('#setGap').checked = (S.addGap !== false);
+  $('#setBuffer').disabled = !$('#setGap').checked;
   $('#settingsDlg').showModal();
 });
 
 function renderSpaceList(){
   var html = '';
   state.spaces.forEach(function(s){
+    var col = colorOf(s.id);
     html += '<div class="spacerow">' +
-      '<span class="dot" style="background:' + colorOf(s.id) + '"></span>' +
+      '<input type="color" class="spacecolor" value="' + esc(col) + '" data-color="' + esc(s.id) + '" title="Space colour">' +
       '<input class="spacename" value="' + esc(s.name) + '" data-rename="' + s.id + '">' +
       '<button class="iconbtn" data-share="' + s.id + '" title="Share">⇪</button>' +
       (state.spaces.length > 1 ? '<button class="iconbtn danger" data-del="' + s.id + '">✕</button>' : '') +
@@ -2510,6 +2532,13 @@ $('#spaceList').addEventListener('click', function(e){
 });
 
 $('#spaceList').addEventListener('input', function(e){
+  var cid = e.target.getAttribute('data-color');
+  if(cid){
+    var csp = state.spaces.find(function(s){ return s.id === cid; });
+    if(csp){ csp.color = e.target.value; csp.updatedAt = Date.now(); }
+    render();
+    return;
+  }
   var id = e.target.getAttribute('data-rename');
   if(!id) return;
   var sp = state.spaces.find(function(s){ return s.id === id; });
@@ -2523,10 +2552,14 @@ $('#addSpace').addEventListener('click', function(){
   var name = prompt('Space name:', 'Shared');
   if(!name) return;
   pushUndo();
-  state.spaces.push({id: uid(), name: name});
+  state.spaces.push({id: uid(), name: name, color: PALETTE[state.spaces.length % PALETTE.length]});
   renderSpaceList();
   syncSpaceSelect();
   render();
+});
+
+$('#setGap').addEventListener('change', function(){
+  $('#setBuffer').disabled = !this.checked;
 });
 
 $('#setClose').addEventListener('click', function(){
@@ -2536,6 +2569,7 @@ $('#setClose').addEventListener('click', function(){
   state.settings.dayEnd = Math.max(end, start + 60);
   state.settings.horizon = Math.max(1, parseInt($('#setHorizon').value, 10) || 30);
   state.settings.buffer = Math.max(0, parseInt($('#setBuffer').value, 10) || 0);
+  state.settings.addGap = $('#setGap').checked;
   $('#settingsDlg').close();
   render();
 });
@@ -2804,7 +2838,8 @@ function importShare(code){
 
   var sp = state.spaces.find(function(s){ return s.id === payload.space.id; });
   if(!sp){
-    sp = {id: payload.space.id || uid(), name: payload.space.name || 'Shared'};
+    sp = {id: payload.space.id || uid(), name: payload.space.name || 'Shared',
+          color: PALETTE[state.spaces.length % PALETTE.length]};
     if(state.deleted && state.deleted[sp.id]) sp.updatedAt = Date.now();
     state.spaces.push(sp);
   }
