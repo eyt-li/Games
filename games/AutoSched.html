@@ -1538,7 +1538,7 @@ function renderCalendar(){
       html += '<div class="' + cls + '"' +
         ' data-id="' + it.id + '"' +
         ' data-start="' + b.s + '"' +
-        ' title="' + (b.unscheduled ? 'Did not fit' : (canEditView() ? 'Drag to move · Shift-drag moves all same-named items' : 'Click for details')) + '"' +
+        ' title="' + (b.unscheduled ? 'Did not fit' : (canEditView() ? 'Drag to move · Shift-drag moves all blocks of this item' : 'Click for details')) + '"' +
         ' style="--c:' + colorOf(it.spaceId) + ';top:' + top + 'px;height:' + height + 'px;' +
         'left:calc(' + left + '% + 2px);width:calc(' + w + '% - 4px)">' +
         '<b>' + esc(titleOf(it)) + '</b>' +
@@ -2277,13 +2277,12 @@ function dayHasSameItem(dayKey, draggedItem, draggedBlockStart){
   return false;
 }
 
-/* ---------- group (same-title) drag helpers ---------- */
+/* ---------- group drag (all blocks of the SAME item, by id) ---------- */
 function collectGroupBlocks(item){
   var list = [];
-  var baseTitle = item.title || 'Untitled';
   state.items.forEach(function(it){
     if(it.done) return;
-    if((it.title || 'Untitled') !== baseTitle) return;
+    if(it.id !== item.id) return;           /* only this exact item, not same-named duplicates */
     var sch = SCHED.get(it.id);
     if(!sch || !sch.blocks) return;
     sch.blocks.forEach(function(b){
@@ -2300,12 +2299,10 @@ function clearGroupHighlight(){
 
 function highlightGroupBlocks(){
   if(!drag || !drag.groupMode) return;
-  var baseTitle = drag.item.title || 'Untitled';
+  var targetId = drag.item.id;
   var els = document.querySelectorAll('#calBody .blk');
   els.forEach(function(el){
-    var id = el.getAttribute('data-id');
-    var it = state.items.find(function(x){ return x.id === id; });
-    if(it && (it.title || 'Untitled') === baseTitle){
+    if(el.getAttribute('data-id') === targetId){
       el.classList.add('group-moving');
     }
   });
