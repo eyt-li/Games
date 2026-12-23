@@ -254,6 +254,7 @@ input:disabled{opacity:.45}
 .blk.pinned{border-left-style:dashed}
 .blk.dim{opacity:.28}
 .blk.dragging{opacity:.3}
+.blk.group-moving{box-shadow:0 0 0 2px var(--accent); z-index:3;}
 .blk.unscheduled{
   background:rgba(248,81,73,.10);
   border:1px dashed rgba(248,81,73,.55);
@@ -1309,7 +1310,16 @@ function scheduleAll(){
         entry.remaining += rem;
       });
     } else {
-      var rem2 = it.duration;
+      /* Count pinned override blocks as already scheduled time */
+      var pinned = 0;
+      if(it.dayOverrides){
+        Object.keys(it.dayOverrides).forEach(function(dk){
+          var parts = dk.split('-');
+          var d = new Date(+parts[0], +parts[1]-1, +parts[2]);
+          if(it.days.indexOf(d.getDay()) !== -1) pinned += it.duration;
+        });
+      }
+      var rem2 = Math.max(0, it.duration - pinned);
       for(var di=0; di<days.length && rem2>0; di++){
         var day = days[di];
         if(it.days.indexOf(day.getDay()) === -1) continue;
@@ -1528,7 +1538,7 @@ function renderCalendar(){
       html += '<div class="' + cls + '"' +
         ' data-id="' + it.id + '"' +
         ' data-start="' + b.s + '"' +
-        ' title="' + (b.unscheduled ? 'Did not fit' : (canEditView() ? 'Drag to move' : 'Click for details')) + '"' +
+        ' title="' + (b.unscheduled ? 'Did not fit' : (canEditView() ? 'Drag to move · Shift-drag moves all same-named items' : 'Click for details')) + '"' +
         ' style="--c:' + colorOf(it.spaceId) + ';top:' + top + 'px;height:' + height + 'px;' +
         'left:calc(' + left + '% + 2px);width:calc(' + w + '% - 4px)">' +
         '<b>' + esc(titleOf(it)) + '</b>' +
@@ -2201,14 +2211,15 @@ var drag = null;
 var autoScrollDir = 0;
 var autoScrollRaf = null;
 
-function makeGhost(item, width){
+function makeGhost(item, width, count){
   var g = document.createElement('div');
   g.className = 'drag-ghost';
   var c = colorOf(item.spaceId);
   g.style.width = width + 'px';
   g.style.height = (item.duration * PXPM) + 'px';
   g.style.borderLeft = '3px solid ' + c;
-  g.innerHTML = '<b>' + esc(titleOf(item)) + '</b><i class="ghost-time">' + item.duration + ' min</i>';
+  var extra = (count && count > 1) ? (' × ' + count) : '';
+  g.innerHTML = '<b>' + esc(titleOf(item)) + '</b><i class="ghost-time">' + item.duration + ' min' + extra + '</i>';
   document.body.appendChild(g);
   return g;
 }
@@ -2266,6 +2277,166 @@ function dayHasSameItem(dayKey, draggedItem, draggedBlockStart){
   return false;
 }
 
+/* ---------- group (same-title) drag helpers ---------- */
+function collectGroupBlocks(item){
+  var list = [];
+  var baseTitle = item.title || 'Untitled';
+  state.items.forEach(function(it){
+    if(it.done) return;
+    if((it.title || 'Untitled') !== baseTitle) return;
+    var sch = SCHED.get(it.id);
+    if(!sch || !sch.blocks) return;
+    sch.blocks.forEach(function(b){
+      list.push({itemId: it.id, s: b.s, e: b.e});
+    });
+  });
+  return list;
+}
+
+function clearGroupHighlight(){
+  var els = document.querySelectorAll('#calBody .blk.group-moving');
+  els.forEach(function(el){ el.classList.remove('group-moving'); });
+}
+
+function highlightGroupBlocks(){
+  if(!drag || !drag.groupMode) return;
+  var baseTitle = drag.item.title || 'Untitled';
+  var els = document.querySelectorAll('#calBody .blk');
+  els.forEach(function(el){
+    var id = el.getAttribute('data-id');
+    var it = state.items.find(function(x){ return x.id === id; });
+    if(it && (it.title || 'Untitled') === baseTitle){
+      el.classList.add('group-moving');
+    }
+  });
+}
+
+function findGroupConflict(newBlocks, groupItemIds){
+  for(var i=0; i<state.items.length; i++){
+    var it = state.items[i];
+    if(groupItemIds[it.id]) continue;
+    if(it.done) continue;
+    var sch = SCHED.get(it.id);
+    if(!sch || !sch.blocks) continue;
+    var blocks = sch.blocks || [];
+    for(var j=0; j<blocks.length; j++){
+      var b = blocks[j];
+      for(var k=0; k<newBlocks.length; k++){
+        var nb = newBlocks[k];
+        if(b.s < nb.e && b.e > nb.s) return it;
+      }
+    }
+  }
+  return null;
+}
+
+function applyGroupMove(d, targetStart){
+  var deltaAbs = targetStart - d.startMin;
+  if(deltaAbs === 0) return false;
+
+  var groupItemIds = {};
+  d.groupBlocks.forEach(function(gb){ groupItemIds[gb.itemId] = true; });
+
+  /* Validate: no partial/split blocks in the moving group */
+  for(var i=0; i<d.groupBlocks.length; i++){
+    var gb0 = d.groupBlocks[i];
+    var it0 = state.items.find(function(x){ return x.id === gb0.itemId; });
+    if(!it0) continue;
+    if((gb0.e - gb0.s) !== it0.duration){
+      toast("Can't group-move split items");
+      return false;
+    }
+  }
+
+  var origDayMidnight = Math.floor(d.startMin / 1440) * 1440;
+  var targetDayMidnight = Math.floor(targetStart / 1440) * 1440;
+  var deltaDays = Math.round((targetDayMidnight - origDayMidnight) / 1440);
+
+  var newBlocks = [];
+  for(var gi=0; gi<d.groupBlocks.length; gi++){
+    var gb = d.groupBlocks[gi];
+    var dur = gb.e - gb.s;
+    var ns = gb.s + deltaAbs;
+    var expectedMidnight = Math.floor(gb.s / 1440) * 1440 + deltaDays * 1440;
+    if(ns < expectedMidnight || ns + dur > expectedMidnight + 1440){
+      toast('Group move would go outside the day');
+      return false;
+    }
+    newBlocks.push({ itemId: gb.itemId, s: ns, e: ns + dur, oldS: gb.s });
+  }
+
+  var conf = findGroupConflict(newBlocks, groupItemIds);
+  if(conf){
+    toast("Can't move group — overlaps \"" + titleOf(conf) + '"');
+    return false;
+  }
+
+  pushUndo();
+
+  var byItem = {};
+  newBlocks.forEach(function(nb){
+    if(!byItem[nb.itemId]) byItem[nb.itemId] = [];
+    byItem[nb.itemId].push(nb);
+  });
+
+  Object.keys(byItem).forEach(function(itemId){
+    var it = state.items.find(function(x){ return x.id === itemId; });
+    if(!it) return;
+    var list = byItem[itemId];
+
+    if(it.fixedStart){
+      /* single fixed block: move fixedStart */
+      it.fixedStart = new Date(list[0].s * 60000).toISOString();
+      it.updatedAt = Date.now();
+      return;
+    }
+
+    var newOverrides = Object.assign({}, it.dayOverrides || {});
+    var oldWeekdaysToRemove = {};
+    var newWeekdaysToAdd = {};
+    var newWeekdaySet = {};
+
+    list.forEach(function(nb){
+      var oldD = new Date(nb.oldS * 60000);
+      var newD = new Date(nb.s * 60000);
+      var oldKey = dayKeyOf(oldD);
+      var newKey = dayKeyOf(newD);
+
+      if(oldKey !== newKey){
+        delete newOverrides[oldKey];
+        oldWeekdaysToRemove[oldD.getDay()] = true;
+      }
+      newWeekdaysToAdd[newD.getDay()] = true;
+      newWeekdaySet[newD.getDay()] = true;
+      newOverrides[newKey] = nb.s;
+    });
+
+    Object.keys(newWeekdaysToAdd).forEach(function(wdStr){
+      var wd = parseInt(wdStr, 10);
+      if(it.days.indexOf(wd) === -1) it.days.push(wd);
+    });
+
+    Object.keys(oldWeekdaysToRemove).forEach(function(wdStr){
+      var wd = parseInt(wdStr, 10);
+      if(!newWeekdaySet[wd]){
+        var idx = it.days.indexOf(wd);
+        if(idx >= 0) it.days.splice(idx, 1);
+      }
+    });
+
+    if(!it.days.length){
+      it.days = Object.keys(newWeekdaysToAdd).map(function(x){ return parseInt(x, 10); });
+      if(!it.days.length) it.days = [0,1,2,3,4,5,6];
+    }
+
+    it.dayOverrides = newOverrides;
+    it.fixedStart = null;
+    it.updatedAt = Date.now();
+  });
+
+  return true;
+}
+
 function applyDragTarget(target){
   if(!drag) return;
   drag.dayEls.forEach(function(el, i){
@@ -2274,8 +2445,10 @@ function applyDragTarget(target){
   if(drag.ghost && target){
     var timeEl = drag.ghost.querySelector('.ghost-time');
     if(timeEl){
+      var cnt = (drag.groupMode && drag.groupBlocks && drag.groupBlocks.length > 1)
+        ? (' × ' + drag.groupBlocks.length) : '';
       timeEl.textContent = fmtTime(target.startMin) + '–' +
-        fmtTime(target.startMin + drag.item.duration);
+        fmtTime(target.startMin + drag.item.duration) + cnt;
     }
   }
 }
@@ -2315,8 +2488,13 @@ function onDragMove(e){
   drag.lastY = e.clientY;
 
   if(!drag.ghost){
-    drag.ghost = makeGhost(drag.item, drag.rectWidth);
+    var count = (drag.groupMode && drag.groupBlocks) ? drag.groupBlocks.length : 1;
+    drag.ghost = makeGhost(drag.item, drag.rectWidth, count);
     if(drag.originEl) drag.originEl.classList.add('dragging');
+    if(drag.groupMode && !drag.highlighted){
+      drag.highlighted = true;
+      highlightGroupBlocks();
+    }
   }
   drag.ghost.style.left = (e.clientX - drag.grabX) + 'px';
   drag.ghost.style.top  = (e.clientY - drag.grabY) + 'px';
@@ -2339,6 +2517,7 @@ function onDragMove(e){
 function endDrag(e){
   if(!drag) return;
   stopAutoScroll();
+  clearGroupHighlight();
   document.removeEventListener('pointermove', onDragMove);
   document.removeEventListener('pointerup', endDrag);
   document.removeEventListener('pointercancel', endDrag);
@@ -2354,6 +2533,17 @@ function endDrag(e){
   if(d.moved && d.target){
     var item = d.item;
     var targetStart = d.target.startMin;
+
+    if(d.groupMode && d.groupBlocks && d.groupBlocks.length > 1){
+      var moved = applyGroupMove(d, targetStart);
+      if(moved){
+        lastDragEnd = Date.now();
+        render();
+        toast('Moved ' + d.groupBlocks.length + ' blocks');
+      }
+      return;
+    }
+
     var targetEnd = targetStart + item.duration;
     var targetDayKey = dayKeyOf(d.target.day);
     var targetWeekday = d.target.day.getDay();
@@ -2443,6 +2633,13 @@ $('#calBody').addEventListener('pointerdown', function(e){
   var dayEls = Array.prototype.slice.call(document.querySelectorAll('#calBody .day'));
   if(!dayEls.length) return;
 
+  var wantGroup = !!(e.shiftKey || e.altKey);
+  var groupBlocks = null;
+  if(wantGroup){
+    groupBlocks = collectGroupBlocks(item);
+    if(groupBlocks.length <= 1) wantGroup = false;
+  }
+
   drag = {
     item: item,
     originEl: blk,
@@ -2460,7 +2657,10 @@ $('#calBody').addEventListener('pointerdown', function(e){
     origWeekday: origWeekday,
     origDayKey: origDayKey,
     lastX: null,
-    lastY: null
+    lastY: null,
+    groupMode: wantGroup,
+    groupBlocks: groupBlocks,
+    highlighted: false
   };
 
   document.addEventListener('pointermove', onDragMove);
