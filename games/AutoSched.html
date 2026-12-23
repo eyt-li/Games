@@ -36,6 +36,7 @@ header{
 .navbtn:disabled:hover{border-color:var(--line);color:var(--dim)}
 .navbtn.danger{color:var(--danger);border-color:rgba(248,81,73,.35)}
 .navbtn.danger:hover{border-color:var(--danger);color:#fff;background:rgba(248,81,73,.15)}
+.navbtn.go{background:var(--accent);border-color:var(--accent);color:#fff}
 .datebtn{
   background:var(--panel2);border:1px solid var(--line);border-radius:8px;
   height:30px;padding:0 6px;font-size:12px;color:var(--dim);width:auto;
@@ -279,8 +280,14 @@ dialog{
   background:var(--panel);color:var(--txt);border:1px solid var(--line);
   border-radius:12px;padding:16px;width:min(460px,94vw);
 }
+dialog.wide-dlg{width:min(540px,94vw)}
 dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog h3{margin:0 0 10px;font-size:14px}
+dialog h4{
+  margin:14px 0 8px;font-size:11px;letter-spacing:.6px;text-transform:uppercase;
+  color:var(--dim);font-weight:600;
+}
+dialog h4:first-of-type{margin-top:0}
 .dlg-actions{display:flex;gap:7px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
 .dlg-actions button{
   background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 13px;font-size:12.5px;
@@ -330,7 +337,7 @@ body.sidebar-collapsed #btnAccount{display:none}
     <select id="viewPicker" class="viewselect" title="Switch schedule">
       <option value="">My schedule</option>
     </select>
-    <button class="navbtn" id="btnViewOthers" title="Add a friend or request access to someone else's schedule">+ Add friend</button>
+    <button class="navbtn" id="btnShare" title="Share your schedule or add friends">Share</button>
   </div>
 
   <div class="weeknav">
@@ -483,23 +490,6 @@ body.sidebar-collapsed #btnAccount{display:none}
   <div class="dlg-actions"><button id="setClose" class="go">Done</button></div>
 </dialog>
 
-<dialog id="shareDlg">
-  <h3>Share "<span id="shareName"></span>"</h3>
-  <p class="sharehint">Send this code to the other person. They paste it below on their device (or open the link) to get your items. Importing merges — nothing gets overwritten.</p>
-  <textarea id="shareOut" readonly rows="4"></textarea>
-  <div class="dlg-actions">
-    <button id="copyCode">Copy code</button>
-    <button id="copyLink">Copy link</button>
-    <button id="shareClose">Close</button>
-  </div>
-  <hr>
-  <h3>Import a code</h3>
-  <textarea id="shareIn" rows="3" placeholder="Paste a share code here..."></textarea>
-  <div class="dlg-actions">
-    <button id="doImport" class="go">Import</button>
-  </div>
-</dialog>
-
 <dialog id="authDlg">
   <h3>Sign in or create an account</h3>
   <p class="sharehint">Accounts sync through Firebase — sign in on any device to get your schedule.</p>
@@ -526,52 +516,55 @@ body.sidebar-collapsed #btnAccount{display:none}
     <button id="acctSignOut" class="danger">Sign out</button>
     <button id="acctClose" class="go">Close</button>
   </div>
-  <hr>
-  <h3>Sharing</h3>
-  <div class="dlg-actions" style="justify-content:flex-start">
-    <button id="acctShareMine">Share my schedule</button>
-    <button id="acctAddShared">Add friend by email</button>
-  </div>
-  <h3 style="margin-top:14px">People with access to my schedule</h3>
-  <div id="myAccessList"></div>
 </dialog>
 
-<dialog id="shareScheduleDlg">
-  <h3>Share my schedule</h3>
-  <p class="sharehint">Send this code to someone. They paste it into "+ Add friend" at the top of their screen to send you a request. You choose whether to approve and at what level.</p>
-  <textarea id="shareMineOut" readonly rows="4"></textarea>
-  <div class="dlg-actions">
-    <button id="copyMineCode">Copy code</button>
-    <button id="shareMineClose" class="go">Close</button>
-  </div>
-</dialog>
+<dialog id="sharingDlg" class="wide-dlg">
+  <h3>Share &amp; friends</h3>
 
-<dialog id="addSharedDlg">
-  <h3>Add friend</h3>
-  <p class="sharehint">Enter their email — once they approve, you'll both see each other in the <b>Viewing</b> menu and can share / help with schedules.</p>
-  <label class="field">Email
-    <input id="addSharedEmail" type="email" placeholder="friend@example.com" maxlength="120">
-  </label>
-  <div class="row" style="margin-top:8px">
-    <label class="field">Access you're requesting
-      <select id="addSharedLevel">
-        <option value="view">View only</option>
-        <option value="suggest">Suggest items</option>
-        <option value="edit" selected>Edit (add items for them)</option>
-      </select>
-    </label>
+  <div id="shareIncomingWrap" style="display:none">
+    <h4>Requests to access your schedule</h4>
+    <div id="shareIncomingList"></div>
+    <hr>
   </div>
-  <div class="meta" id="addSharedMsg"></div>
-  <div class="dlg-actions">
-    <button id="addSharedShareMine" style="margin-right:auto">Share my code instead</button>
-    <button id="addSharedClose">Cancel</button>
-    <button id="doAddSharedEmail" class="go">Send request</button>
+
+  <h4>Share my schedule</h4>
+  <p class="sharehint">Add someone by email, or copy an invite link to send them.</p>
+  <div class="row">
+    <input id="shareEmail" type="email" placeholder="friend@example.com" style="flex:2">
+    <select id="shareLevel" style="flex:1;min-width:120px">
+      <option value="view">View only</option>
+      <option value="suggest">Can suggest</option>
+      <option value="edit" selected>Can edit</option>
+    </select>
+    <button id="shareAddByEmail" class="go" style="flex:0 0 auto;min-width:100px">Add friend</button>
   </div>
+  <div class="meta" id="shareEmailMsg"></div>
+  <div class="row" style="margin-top:8px;align-items:center">
+    <button id="shareCopyLink" style="flex:0 0 auto">Copy invite link</button>
+    <span class="meta" id="shareCopyLinkMsg" style="flex:1;margin:0 0 0 8px"></span>
+  </div>
+
   <hr>
-  <p class="sharehint">Or paste a share code you received:</p>
-  <textarea id="addSharedIn" rows="2" placeholder="Paste share code..."></textarea>
+
+  <h4>People with access to my schedule</h4>
+  <div id="shareAccessList"></div>
+
+  <hr>
+
+  <h4>Schedules shared with me</h4>
+  <div id="shareReceivedList"></div>
+
+  <hr>
+
+  <h4>Have an invite link or code?</h4>
+  <div class="row">
+    <input id="shareCodeIn" placeholder="Paste link or code..." style="flex:1">
+    <button id="shareCodeJoin" class="go" style="flex:0 0 auto;min-width:100px">Join</button>
+  </div>
+  <div class="meta" id="shareCodeMsg"></div>
+
   <div class="dlg-actions">
-    <button id="doAddShared">Use code</button>
+    <button id="sharingClose" class="go">Done</button>
   </div>
 </dialog>
 
@@ -647,6 +640,7 @@ var sugCache = new Map();
 var currentSugId = null;
 
 var editTargets = [];
+var pendingJoinCode = null;
 
 /* ---------- utils ---------- */
 function $(sel){ return document.querySelector(sel); }
@@ -1057,6 +1051,42 @@ async function sendAccessRequestByUid(targetUid, targetEmail, level){
   }
 }
 
+async function approveAccessRequest(reqUid, level){
+  try {
+    const reqRef = doc(db, 'users', currentUid, 'requests', reqUid);
+    const rsnap = await getDoc(reqRef);
+    var email = rsnap.exists() ? ((rsnap.data() || {}).fromEmail || '') : '';
+
+    var field = level === 'edit' ? 'editors' : level === 'suggest' ? 'suggesters' : 'viewers';
+    var upd = {};
+    ['viewers','suggesters','editors'].forEach(function(f){
+      upd[f] = f === field ? arrayUnion(reqUid) : arrayRemove(reqUid);
+    });
+    upd['people.' + reqUid] = { email: email || reqUid, level: level, since: Date.now() };
+    await updateDoc(doc(db, 'users', currentUid), upd);
+
+    if(rsnap.exists()) await deleteDoc(reqRef);
+
+    /* Mutual: add them to my shared list too */
+    addToSharedList(reqUid, email);
+
+    return { ok: true, email: email || reqUid };
+  } catch(err){
+    console.error(err);
+    return { error: err.message || 'Could not update access' };
+  }
+}
+
+async function rejectAccessRequest(reqUid){
+  try {
+    await deleteDoc(doc(db, 'users', currentUid, 'requests', reqUid));
+    return { ok: true };
+  } catch(err){
+    console.error(err);
+    return { error: err.message || 'Could not reject' };
+  }
+}
+
 /* ---------- edit targets (for batch add) ---------- */
 async function refreshEditTargets(){
   editTargets = [];
@@ -1310,7 +1340,6 @@ function scheduleAll(){
         entry.remaining += rem;
       });
     } else {
-      /* Count pinned override blocks as already scheduled time */
       var pinned = 0;
       if(it.dayOverrides){
         Object.keys(it.dayOverrides).forEach(function(dk){
@@ -2146,39 +2175,20 @@ $('#requestsList').addEventListener('click', async function(e){
   if(!row) return;
   var reqUid = row.getAttribute('data-requuid') || row.getAttribute('data-requid');
   var act = btn.getAttribute('data-act');
-  var email = '';
 
-  try {
-    const reqRef = doc(db, 'users', currentUid, 'requests', reqUid);
-    const rsnap = await getDoc(reqRef);
-    if(rsnap.exists()) email = (rsnap.data() || {}).fromEmail || '';
-
-    if(act === 'reject'){
-      await deleteDoc(reqRef);
-      refreshOwnerPanels();
-      return;
-    }
-
-    var field = act === 'edit' ? 'editors' : act === 'suggest' ? 'suggesters' : 'viewers';
-    var upd = {};
-    ['viewers','suggesters','editors'].forEach(function(f){
-      upd[f] = f === field ? arrayUnion(reqUid) : arrayRemove(reqUid);
-    });
-    upd['people.' + reqUid] = { email: email || reqUid, level: act, since: Date.now() };
-    await updateDoc(doc(db, 'users', currentUid), upd);
-
-    await deleteDoc(reqRef);
-
-    /* Mutual friendship: also add requester to my shared list */
-    addToSharedList(reqUid, email);
-
-    toast('Access granted (' + act + ')');
+  if(act === 'reject'){
+    var rr = await rejectAccessRequest(reqUid);
+    if(rr.error){ toast(rr.error); return; }
+    toast('Rejected');
     refreshOwnerPanels();
-    refreshEditTargets();
-  } catch(err){
-    console.error(err);
-    toast('Could not update access');
+    return;
   }
+
+  var res = await approveAccessRequest(reqUid, act);
+  if(res.error){ toast(res.error); return; }
+  toast('Access granted (' + act + ')');
+  refreshOwnerPanels();
+  refreshEditTargets();
 });
 
 /* ---------- ZOOM ---------- */
@@ -2282,7 +2292,7 @@ function collectGroupBlocks(item){
   var list = [];
   state.items.forEach(function(it){
     if(it.done) return;
-    if(it.id !== item.id) return;           /* only this exact item, not same-named duplicates */
+    if(it.id !== item.id) return;
     var sch = SCHED.get(it.id);
     if(!sch || !sch.blocks) return;
     sch.blocks.forEach(function(b){
@@ -2334,7 +2344,6 @@ function applyGroupMove(d, targetStart){
   var groupItemIds = {};
   d.groupBlocks.forEach(function(gb){ groupItemIds[gb.itemId] = true; });
 
-  /* Validate: no partial/split blocks in the moving group */
   for(var i=0; i<d.groupBlocks.length; i++){
     var gb0 = d.groupBlocks[i];
     var it0 = state.items.find(function(x){ return x.id === gb0.itemId; });
@@ -2382,7 +2391,6 @@ function applyGroupMove(d, targetStart){
     var list = byItem[itemId];
 
     if(it.fixedStart){
-      /* single fixed block: move fixedStart */
       it.fixedStart = new Date(list[0].s * 60000).toISOString();
       it.updatedAt = Date.now();
       return;
@@ -2709,85 +2717,288 @@ $('#jumpDate').addEventListener('change', function(){
   render();
 });
 
-/* ---------- view picker + add friend ---------- */
+/* ---------- view picker ---------- */
 $('#viewPicker').addEventListener('change', function(){
   setViewing(this.value || null);
 });
 
-$('#btnViewOthers').addEventListener('click', function(){
+/* ---------- unified sharing hub ---------- */
+function extractShareCode(str){
+  str = (str || '').trim();
+  if(!str) return '';
+  var m = str.match(/#join=(.+)$/);
+  if(m) return decodeURIComponent(m[1]);
+  return str;
+}
+
+async function requestAccessFromCode(code){
+  var payload;
+  try { payload = decodeShare(code); }
+  catch(e){ return { error: 'Invalid code' }; }
+  if(!payload || payload.type !== 'schedule-share' || !payload.uid){
+    return { error: 'That is not a schedule share code' };
+  }
+  if(payload.uid === currentUid){
+    return { error: 'That is your own schedule' };
+  }
+  var res = await sendAccessRequestByUid(payload.uid, payload.email || payload.uid, 'edit');
+  if(res.error) return { error: res.error };
+  return { ok: true };
+}
+
+function openSharingDialog(){
   if(!auth.currentUser){
-    toast('Sign in first to view or share schedules');
+    toast('Sign in first to share or add friends');
     openAuth();
     return;
   }
-  $('#addSharedEmail').value = '';
-  $('#addSharedIn').value = '';
-  $('#addSharedMsg').textContent = '';
-  $('#addSharedLevel').value = 'edit';
-  $('#addSharedDlg').showModal();
-  setTimeout(function(){ $('#addSharedEmail').focus(); }, 30);
+  $('#shareEmail').value = '';
+  $('#shareLevel').value = 'edit';
+  $('#shareEmailMsg').textContent = '';
+  $('#shareEmailMsg').style.color = '';
+  $('#shareCopyLinkMsg').textContent = '';
+  $('#shareCodeIn').value = '';
+  $('#shareCodeMsg').textContent = '';
+  $('#shareCodeMsg').style.color = '';
+  $('#sharingDlg').showModal();
+  loadSharingIncoming();
+  loadSharingAccessList();
+  loadSharingReceivedList();
+  setTimeout(function(){ $('#shareEmail').focus(); }, 30);
+}
+
+async function loadSharingIncoming(){
+  var wrap = $('#shareIncomingWrap');
+  var el = $('#shareIncomingList');
+  if(!currentUid){ wrap.style.display = 'none'; return; }
+  try {
+    const snap = await getDocs(collection(db, 'users', currentUid, 'requests'));
+    var list = [];
+    snap.forEach(function(d){ list.push(Object.assign({ _id: d.id }, d.data())); });
+    if(!list.length){ wrap.style.display = 'none'; el.innerHTML = ''; return; }
+    wrap.style.display = '';
+    el.innerHTML = list.map(function(r){
+      return '<div class="reqRow" data-requid="' + esc(r.fromUid) + '">' +
+        '<div>' +
+          '<b>' + esc(r.fromEmail || r.fromUid) + '</b>' +
+          '<div class="meta">wants ' +
+            (r.desiredLevel === 'edit' ? 'edit access' :
+             r.desiredLevel === 'suggest' ? 'to suggest items' : 'to view your schedule') +
+          '</div>' +
+        '</div>' +
+        '<div class="btncol">' +
+          '<button class="go" data-sact="view">View</button>' +
+          '<button data-sact="suggest">Suggest</button>' +
+          '<button data-sact="edit">Edit</button>' +
+          '<button class="danger" data-sact="reject">✕</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  } catch(e){
+    console.error(e);
+    wrap.style.display = 'none';
+  }
+}
+
+$('#shareIncomingList').addEventListener('click', async function(e){
+  var btn = e.target.closest('button[data-sact]');
+  if(!btn) return;
+  var row = btn.closest('.reqRow');
+  if(!row) return;
+  var reqUid = row.getAttribute('data-requid');
+  var act = btn.getAttribute('data-sact');
+
+  if(act === 'reject'){
+    var rr = await rejectAccessRequest(reqUid);
+    if(rr.error){ toast(rr.error); return; }
+    toast('Rejected');
+  } else {
+    var res = await approveAccessRequest(reqUid, act);
+    if(res.error){ toast(res.error); return; }
+    toast('Access granted (' + act + ')');
+  }
+  loadSharingIncoming();
+  loadSharingAccessList();
+  refreshOwnerPanels();
+  refreshEditTargets();
 });
 
-$('#addSharedShareMine').addEventListener('click', function(){
-  $('#addSharedDlg').close();
-  if(!currentUid){ openAuth(); return; }
+async function loadSharingAccessList(){
+  var el = $('#shareAccessList');
+  if(!el) return;
+  if(!currentUid){ el.innerHTML = '<div class="meta">Sign in to manage sharing.</div>'; return; }
+  try {
+    const snap = await getDoc(doc(db, 'users', currentUid));
+    const d = (snap.exists() && snap.data()) || {};
+    const people = d.people || {};
+    const map = new Map();
+    (d.viewers || []).forEach(function(u){ map.set(u, 'view'); });
+    (d.suggesters || []).forEach(function(u){ map.set(u, 'suggest'); });
+    (d.editors || []).forEach(function(u){ map.set(u, 'edit'); });
+    if(!map.size){
+      el.innerHTML = '<div class="meta">Nobody has access to your schedule yet.</div>';
+      return;
+    }
+    var labelOf = { view:'View only', suggest:'Can suggest', edit:'Can edit' };
+    el.innerHTML = Array.from(map.entries()).map(function(pair){
+      var u = pair[0], level = pair[1];
+      var email = (people[u] && people[u].email) || u;
+      return '<div class="spacerow">' +
+        '<span class="dot" style="background:#4f8cff"></span>' +
+        '<span style="flex:1;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' +
+          esc(email) + ' <i style="color:var(--dim)">— ' + (labelOf[level] || level) + '</i>' +
+        '</span>' +
+        '<button class="iconbtn danger" data-remove-access="' + esc(u) + '" title="Remove access">✕</button>' +
+      '</div>';
+    }).join('');
+  } catch(e){
+    console.error(e);
+    el.innerHTML = '<div class="meta">Could not load.</div>';
+  }
+}
+
+async function loadSharingReceivedList(){
+  var el = $('#shareReceivedList');
+  if(!el) return;
+  if(!currentUid){ el.innerHTML = '<div class="meta">Sign in to see shared schedules.</div>'; return; }
+  var list = getSharedList();
+  if(!list.length){
+    el.innerHTML = '<div class="meta">Nobody has shared their schedule with you yet.</div>';
+    return;
+  }
+  el.innerHTML = '<div class="meta">Checking access…</div>';
+  var results = [];
+  for(var i=0; i<list.length; i++){
+    var s = list[i];
+    if(s.uid === currentUid) continue;
+    try {
+      const snap = await getDoc(doc(db, 'users', s.uid));
+      if(!snap.exists()){
+        results.push({ uid: s.uid, email: s.email || s.uid, access: null, missing: true });
+        continue;
+      }
+      const d = snap.data() || {};
+      var access = null;
+      if((d.editors || []).indexOf(currentUid) >= 0) access = 'edit';
+      else if((d.suggesters || []).indexOf(currentUid) >= 0) access = 'suggest';
+      else if((d.viewers || []).indexOf(currentUid) >= 0) access = 'view';
+      results.push({ uid: s.uid, email: d.email || s.email || s.uid, access: access });
+    } catch(e){
+      results.push({ uid: s.uid, email: s.email || s.uid, access: null });
+    }
+  }
+  if(!results.length){
+    el.innerHTML = '<div class="meta">Nobody has shared their schedule with you yet.</div>';
+    return;
+  }
+  var labelOf = { view:'View only', suggest:'Can suggest', edit:'Can edit' };
+  el.innerHTML = results.map(function(r){
+    var dotColor = r.access ? '#3fb950' : '#8b949e';
+    var right = '';
+    if(r.access){
+      right = '<button class="navbtn go" data-view-uid="' + esc(r.uid) + '" style="min-width:60px">View</button>';
+    } else {
+      right = '<span class="meta" style="margin:0">Pending approval</span>';
+    }
+    return '<div class="spacerow">' +
+      '<span class="dot" style="background:' + dotColor + '"></span>' +
+      '<span style="flex:1;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' +
+        esc(r.email) +
+        (r.access ? ' <i style="color:var(--dim)">— ' + labelOf[r.access] + '</i>' : '') +
+      '</span>' +
+      right +
+    '</div>';
+  }).join('');
+}
+
+$('#btnShare').addEventListener('click', openSharingDialog);
+$('#sharingClose').addEventListener('click', function(){ $('#sharingDlg').close(); });
+
+$('#shareAddByEmail').addEventListener('click', async function(){
+  var email = $('#shareEmail').value.trim();
+  var level = $('#shareLevel').value || 'edit';
+  var msgEl = $('#shareEmailMsg');
+  msgEl.textContent = '';
+  msgEl.style.color = '';
+
+  if(!email){ msgEl.textContent = 'Enter an email address'; msgEl.style.color = 'var(--danger)'; return; }
+
+  msgEl.textContent = 'Looking up…';
+  var targetUid = await lookupEmail(email);
+  if(!targetUid){ msgEl.textContent = 'No AutoSched account uses that email.'; msgEl.style.color = 'var(--danger)'; return; }
+  if(targetUid === currentUid){ msgEl.textContent = "That's your own email."; msgEl.style.color = 'var(--danger)'; return; }
+
+  var res = await sendAccessRequestByUid(targetUid, email, level);
+  if(res.error){ msgEl.textContent = res.error; msgEl.style.color = 'var(--danger)'; return; }
+
+  msgEl.textContent = 'Request sent. They\'ll appear in your Viewing menu once they approve.';
+  msgEl.style.color = '';
+  $('#shareEmail').value = '';
+  toast('Request sent to ' + email);
+  await loadSharingReceivedList();
+});
+
+$('#shareCopyLink').addEventListener('click', function(){
+  if(!currentUid){ toast('Sign in first'); return; }
   var code = encodeShare({
     v: 1,
     type: 'schedule-share',
     uid: currentUid,
     email: auth.currentUser ? auth.currentUser.email : ''
   });
-  $('#shareMineOut').value = code;
-  $('#shareScheduleDlg').showModal();
+  var link = location.href.split('#')[0] + '#join=' + encodeURIComponent(code);
+  copyText(link, this);
+  $('#shareCopyLinkMsg').textContent = 'Link copied — send it to a friend. They open it to request access.';
 });
 
-$('#doAddSharedEmail').addEventListener('click', async function(){
-  var email = $('#addSharedEmail').value.trim();
-  var level = $('#addSharedLevel').value || 'view';
-  var msgEl = $('#addSharedMsg');
+$('#shareCodeJoin').addEventListener('click', async function(){
+  var raw = $('#shareCodeIn').value.trim();
+  var msgEl = $('#shareCodeMsg');
   msgEl.textContent = '';
   msgEl.style.color = '';
 
-  if(!email){
-    msgEl.textContent = 'Enter an email address';
-    msgEl.style.color = 'var(--danger)';
-    return;
-  }
+  if(!raw){ msgEl.textContent = 'Paste an invite link or code'; msgEl.style.color = 'var(--danger)'; return; }
 
-  msgEl.textContent = 'Looking up…';
-  var targetUid = await lookupEmail(email);
-  if(!targetUid){
-    msgEl.textContent = 'No AutoSched account uses that email.';
-    msgEl.style.color = 'var(--danger)';
-    return;
-  }
-  if(targetUid === currentUid){
-    msgEl.textContent = "That's your own email.";
-    msgEl.style.color = 'var(--danger)';
-    return;
-  }
+  var code = extractShareCode(raw);
+  var res = await requestAccessFromCode(code);
+  if(res.error){ msgEl.textContent = res.error; msgEl.style.color = 'var(--danger)'; return; }
 
-  var res = await sendAccessRequestByUid(targetUid, email, level);
-  if(res.error){
-    msgEl.textContent = res.error;
-    msgEl.style.color = 'var(--danger)';
-    return;
-  }
-
-  msgEl.textContent = 'Request sent. They\'ll appear in your Viewing menu once they approve.';
+  msgEl.textContent = 'Request sent. Once they approve, click View below.';
   msgEl.style.color = '';
-  toast('Request sent to ' + email);
-  setTimeout(function(){ $('#addSharedDlg').close(); }, 1200);
+  $('#shareCodeIn').value = '';
+  toast('Request sent');
+  await loadSharingReceivedList();
 });
 
-$('#doAddShared').addEventListener('click', function(){
-  var code = $('#addSharedIn').value.trim();
-  if(!code){ alert('Paste a code'); return; }
-  requestAccessFromCode(code).then(function(){
-    $('#addSharedDlg').close();
+$('#shareAccessList').addEventListener('click', async function(e){
+  var btn = e.target.closest('[data-remove-access]');
+  if(!btn) return;
+  var targetUid = btn.getAttribute('data-remove-access');
+  inPageConfirm('Remove this person\'s access?', async function(){
+    try {
+      const upd = {
+        viewers: arrayRemove(targetUid),
+        suggesters: arrayRemove(targetUid),
+        editors: arrayRemove(targetUid)
+      };
+      upd['people.' + targetUid] = deleteField();
+      await updateDoc(doc(db, 'users', currentUid), upd);
+      await loadSharingAccessList();
+      toast('Removed');
+    } catch(err){
+      console.error(err);
+      toast('Could not update');
+    }
   });
 });
-$('#addSharedClose').addEventListener('click', function(){ $('#addSharedDlg').close(); });
+
+$('#shareReceivedList').addEventListener('click', function(e){
+  var btn = e.target.closest('[data-view-uid]');
+  if(!btn) return;
+  var uid = btn.getAttribute('data-view-uid');
+  $('#sharingDlg').close();
+  setViewing(uid);
+});
 
 /* ---------- item dialog ---------- */
 var currentId = null;
@@ -2928,7 +3139,6 @@ function renderSpaceList(){
     html += '<div class="spacerow">' +
       '<input type="color" class="spacecolor" value="' + esc(col) + '" data-color="' + esc(s.id) + '" title="Space colour">' +
       '<input class="spacename" value="' + esc(s.name) + '" data-rename="' + s.id + '">' +
-      '<button class="iconbtn" data-share="' + s.id + '" title="Share">⇪</button>' +
       (state.spaces.length > 1 ? '<button class="iconbtn danger" data-del="' + s.id + '">✕</button>' : '') +
       '</div>';
   });
@@ -2936,12 +3146,7 @@ function renderSpaceList(){
 }
 
 $('#spaceList').addEventListener('click', function(e){
-  var sh = e.target.closest('[data-share]');
   var dl = e.target.closest('[data-del]');
-  if(sh){
-    $('#settingsDlg').close();
-    openShare(sh.getAttribute('data-share'));
-  }
   if(dl){
     var id = dl.getAttribute('data-del');
     inPageConfirm('Delete this space and all its items?', function(){
@@ -3027,7 +3232,6 @@ function openAuth(){
 $('#btnAccount').addEventListener('click', function(){
   if(auth.currentUser){
     $('#acctName').textContent = auth.currentUser.email || auth.currentUser.uid;
-    renderMyAccessList();
     $('#accountDlg').showModal();
   } else {
     openAuth();
@@ -3087,114 +3291,7 @@ $('#acctSignOut').addEventListener('click', async function(){
   try { await signOut(auth); } catch(e){ console.error(e); }
 });
 
-/* ---------- Sharing my schedule ---------- */
-$('#acctShareMine').addEventListener('click', function(){
-  if(!currentUid){ alert('Sign in first'); return; }
-  $('#accountDlg').close();
-  var code = encodeShare({
-    v: 1,
-    type: 'schedule-share',
-    uid: currentUid,
-    email: auth.currentUser ? auth.currentUser.email : ''
-  });
-  $('#shareMineOut').value = code;
-  $('#shareScheduleDlg').showModal();
-});
-$('#copyMineCode').addEventListener('click', function(){
-  copyText($('#shareMineOut').value, this);
-});
-$('#shareMineClose').addEventListener('click', function(){ $('#shareScheduleDlg').close(); });
-
-$('#acctAddShared').addEventListener('click', function(){
-  if(!currentUid){ alert('Sign in first'); return; }
-  $('#accountDlg').close();
-  $('#addSharedEmail').value = '';
-  $('#addSharedIn').value = '';
-  $('#addSharedMsg').textContent = '';
-  $('#addSharedLevel').value = 'edit';
-  $('#addSharedDlg').showModal();
-  setTimeout(function(){ $('#addSharedEmail').focus(); }, 30);
-});
-
-async function requestAccessFromCode(code){
-  var payload;
-  try { payload = decodeShare(code); }
-  catch(e){ alert('Invalid code'); return; }
-  if(!payload || payload.type !== 'schedule-share' || !payload.uid){
-    alert('That is not a schedule share code.'); return;
-  }
-  if(payload.uid === currentUid){
-    alert('That is your own schedule.'); return;
-  }
-
-  var res = await sendAccessRequestByUid(payload.uid, payload.email || payload.uid, 'edit');
-  if(res.error){
-    alert('Could not send request: ' + res.error);
-    return;
-  }
-  alert('Request sent. Once they approve, pick their schedule in the Viewing menu at the top left.');
-}
-
-/* ---------- People with access ---------- */
-async function renderMyAccessList(){
-  var el = $('#myAccessList');
-  if(!currentUid){
-    el.innerHTML = '<div class="meta">Sign in to manage sharing.</div>';
-    return;
-  }
-  try {
-    const snap = await getDoc(doc(db, 'users', currentUid));
-    const d = (snap.exists() && snap.data()) || {};
-    const people = d.people || {};
-    const map = new Map();
-    (d.viewers || []).forEach(function(u){ map.set(u, 'view'); });
-    (d.suggesters || []).forEach(function(u){ map.set(u, 'suggest'); });
-    (d.editors || []).forEach(function(u){ map.set(u, 'edit'); });
-
-    if(!map.size){
-      el.innerHTML = '<div class="meta">Nobody yet — use “Share my schedule” or “Add friend by email”.</div>';
-      return;
-    }
-    el.innerHTML = Array.from(map.entries()).map(function(pair){
-      var u = pair[0], level = pair[1];
-      var email = (people[u] && people[u].email) || u;
-      return '<div class="spacerow">' +
-        '<span class="dot" style="background:' + colorOf('') + '"></span>' +
-        '<span style="flex:1;font-size:12.5px">' + esc(email) + ' — <i style="color:var(--dim)">' + level + '</i></span>' +
-        '<button class="iconbtn danger" data-remove="' + esc(u) + '">✕</button>' +
-      '</div>';
-    }).join('');
-  } catch(e){
-    console.error(e);
-    el.innerHTML = '<div class="meta">Could not load.</div>';
-  }
-}
-
-$('#myAccessList').addEventListener('click', function(e){
-  var btn = e.target.closest('[data-remove]');
-  if(!btn) return;
-  var targetUid = btn.getAttribute('data-remove');
-  inPageConfirm('Remove this person\'s access?', async function(){
-    try {
-      const upd = {
-        viewers: arrayRemove(targetUid),
-        suggesters: arrayRemove(targetUid),
-        editors: arrayRemove(targetUid)
-      };
-      upd['people.' + targetUid] = deleteField();
-      await updateDoc(doc(db, 'users', currentUid), upd);
-      renderMyAccessList();
-      toast('Removed');
-    } catch(err){
-      console.error(err);
-      toast('Could not update');
-    }
-  });
-});
-
-/* ---------- sharing (per-space) ---------- */
-var shareSpaceId = null;
-
+/* ---------- sharing code encode/decode ---------- */
 function encodeShare(obj){
   var json = JSON.stringify(obj);
   var bytes = new TextEncoder().encode(json);
@@ -3214,110 +3311,20 @@ function decodeShare(code){
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
-function openShare(spaceId){
-  shareSpaceId = spaceId;
-  var sp = state.spaces.find(function(s){ return s.id === spaceId; });
-  if(!sp) return;
-  $('#shareName').textContent = sp.name;
-  $('#shareIn').value = '';
-  var payload = {
-    v: 1,
-    space: {id: sp.id, name: sp.name},
-    items: state.items.filter(function(i){ return i.spaceId === spaceId; })
-  };
-  try { $('#shareOut').value = encodeShare(payload); }
-  catch(e){ $('#shareOut').value = 'Error: ' + e.message; }
-  $('#shareDlg').showModal();
-}
-
-function importShare(code){
-  var payload;
-  try { payload = decodeShare(code); }
-  catch(e){ alert('Invalid share code.'); return; }
-  if(!payload || !payload.space || !Array.isArray(payload.items)){
-    alert('Invalid share code format.'); return;
-  }
-
-  pushUndo();
-
-  var sp = state.spaces.find(function(s){ return s.id === payload.space.id; });
-  if(!sp){
-    sp = {id: payload.space.id || uid(), name: payload.space.name || 'Shared',
-          color: PALETTE[state.spaces.length % PALETTE.length]};
-    if(state.deleted && state.deleted[sp.id]) sp.updatedAt = Date.now();
-    state.spaces.push(sp);
-  }
-
-  var added = 0, updated = 0;
-  payload.items.forEach(function(raw){
-    if(!raw || !raw.id) return;
-    var inc = makeItem(raw);
-    inc.id = raw.id;
-    if(state.deleted && state.deleted[inc.id]) inc.updatedAt = Date.now();
-    var ex = state.items.find(function(i){ return i.id === inc.id; });
-    if(!ex){ state.items.push(inc); added++; }
-    else if((inc.updatedAt || 0) > (ex.updatedAt || 0)){
-      for(var k in inc) if(Object.prototype.hasOwnProperty.call(inc, k)) ex[k] = inc[k];
-      updated++;
-    }
-  });
-
-  syncSpaceSelect();
-  render();
-  alert('Imported into "' + sp.name + '": ' + added + ' new, ' + updated + ' updated.');
-}
-
-$('#copyCode').addEventListener('click', function(){
-  copyText($('#shareOut').value, this);
-});
-$('#copyLink').addEventListener('click', function(){
-  var base = location.href.split('#')[0];
-  copyText(base + '#join=' + encodeURIComponent($('#shareOut').value), this);
-});
-$('#doImport').addEventListener('click', function(){
-  importShare($('#shareIn').value);
-});
-$('#shareClose').addEventListener('click', function(){ $('#shareDlg').close(); });
-
-function copyText(text, btn){
-  var old = btn.textContent;
-  function done(){
-    btn.textContent = 'Copied!';
-    setTimeout(function(){ btn.textContent = old; }, 1200);
-  }
-  function fallback(){
-    var ta = document.createElement('textarea');
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand('copy'); done(); } catch(e){}
-    document.body.removeChild(ta);
-  }
-  if(navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(text).then(done, fallback);
-  } else {
-    fallback();
-  }
-}
-
 /* ---------- keyboard ---------- */
 document.addEventListener('keydown', function(e){
   var tag = (document.activeElement && document.activeElement.tagName) || '';
   if((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z') && !e.shiftKey){
     if(/INPUT|TEXTAREA|SELECT/.test(tag)) return;
-    if($('#itemDlg').open || $('#settingsDlg').open || $('#shareDlg').open ||
-       $('#authDlg').open || $('#accountDlg').open ||
-       $('#shareScheduleDlg').open || $('#addSharedDlg').open ||
-       $('#sugDetailsDlg').open) return;
+    if($('#itemDlg').open || $('#settingsDlg').open || $('#authDlg').open ||
+       $('#accountDlg').open || $('#sharingDlg').open || $('#sugDetailsDlg').open) return;
     e.preventDefault();
     undo();
     return;
   }
   if(e.key === 'n' && !/INPUT|TEXTAREA|SELECT/.test(tag) &&
-     !$('#itemDlg').open && !$('#settingsDlg').open && !$('#shareDlg').open &&
-     !$('#authDlg').open && !$('#accountDlg').open &&
-     !$('#shareScheduleDlg').open && !$('#addSharedDlg').open &&
-     !$('#sugDetailsDlg').open){
+     !$('#itemDlg').open && !$('#settingsDlg').open && !$('#authDlg').open &&
+     !$('#accountDlg').open && !$('#sharingDlg').open && !$('#sugDetailsDlg').open){
     e.preventDefault();
     if(canEditView() || canSuggestView()){
       if(isSidebarCollapsed()) setSidebarCollapsed(false);
@@ -3332,6 +3339,36 @@ window.addEventListener('focus', function(){
     refreshEditTargets();
   }
 });
+
+/* ---------- invite link on load ---------- */
+(function(){
+  var m = location.hash.match(/#join=(.+)$/);
+  if(m){
+    pendingJoinCode = decodeURIComponent(m[1]);
+    history.replaceState(null, '', location.pathname + location.search);
+    setTimeout(function(){
+      if(!auth.currentUser){
+        toast('Sign in to accept this invite');
+        openAuth();
+      }
+    }, 500);
+  }
+})();
+
+function tryPendingJoin(){
+  if(!pendingJoinCode) return;
+  if(!auth.currentUser) return;
+  var code = pendingJoinCode;
+  pendingJoinCode = null;
+  requestAccessFromCode(code).then(function(res){
+    if(res.error){
+      toast(res.error);
+    } else {
+      toast('Request sent — check Share to view');
+      renderViewPicker();
+    }
+  });
+}
 
 /* ---------- boot ---------- */
 buildForm();
@@ -3388,6 +3425,7 @@ onAuthStateChanged(auth, async function(user){
   if(user){
     refreshOwnerPanels();
     refreshEditTargets();
+    tryPendingJoin();
   }
 });
 
