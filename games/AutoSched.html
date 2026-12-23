@@ -298,7 +298,14 @@ dialog h4:first-of-type{margin-top:0}
 .meta{font-size:12px;color:var(--dim);margin-top:6px}
 .spacerow{display:flex;align-items:center;gap:7px;margin-bottom:6px}
 .spacerow .spacename{flex:1;padding:6px 8px;font-size:12.5px}
-.spacerow .spacecolor{
+.spacerow .accessSelect{
+  background:var(--panel2);border:1px solid var(--line);border-radius:6px;
+  padding:0 4px;font-size:11.5px;color:var(--txt);flex:none;
+  height:28px;cursor:pointer;outline:none;
+}
+.spacerow .accessSelect:focus{border-color:var(--accent)}
+.spacerow .accessSelect:hover{border-color:#37424f}
+  .spacerow .spacecolor{
   width:28px;height:28px;padding:0;border:1px solid var(--line);border-radius:6px;
   background:#101620;flex:none;cursor:pointer;
 }
@@ -1086,7 +1093,47 @@ async function rejectAccessRequest(reqUid){
     return { error: err.message || 'Could not reject' };
   }
 }
+async function updateAccessLevel(targetUid, newLevel){
+  if(!currentUid) return { error: 'Sign in first' };
+  if(newLevel !== 'view' && newLevel !== 'suggest' && newLevel !== 'edit'){
+    return { error: 'Invalid level' };
+  }
+  try {
+    const docRef = doc(db, 'users', currentUid);
+    const snap = await getDoc(docRef);
+    const d = (snap.exists() && snap.data()) || {};
 
+    var oldLevel = null;
+    if((d.editors || []).indexOf(targetUid) >= 0) oldLevel = 'edit';
+    else if((d.suggesters || []).indexOf(targetUid) >= 0) oldLevel = 'suggest';
+    else if((d.viewers || []).indexOf(targetUid) >= 0) oldLevel = 'view';
+
+    if(oldLevel === newLevel) return { ok: true };
+
+    var fieldMap = { view: 'viewers', suggest: 'suggesters', edit: 'editors' };
+    var newField = fieldMap[newLevel];
+    var oldField = oldLevel ? fieldMap[oldLevel] : null;
+
+    var changes = {};
+    if(oldField) changes[oldField] = arrayRemove(targetUid);
+    changes[newField] = arrayUnion(targetUid);
+
+    var people = Object.assign({}, d.people || {});
+    var existing = people[targetUid] || { email: d.email || targetUid, since: Date.now() };
+    people[targetUid] = {
+      email: existing.email || d.email || targetUid,
+      level: newLevel,
+      since: existing.since || Date.now()
+    };
+    changes.people = people;
+
+    await updateDoc(docRef, changes);
+    return { ok: true };
+  } catch(e){
+    console.error(e);
+    return { error: e.message || 'Could not update' };
+  }
+}
 /* ---------- edit targets (for batch add) ---------- */
 async function refreshEditTargets(){
   editTargets = [];
@@ -2839,15 +2886,19 @@ async function loadSharingAccessList(){
       el.innerHTML = '<div class="meta">Nobody has access to your schedule yet.</div>';
       return;
     }
-    var labelOf = { view:'View only', suggest:'Can suggest', edit:'Can edit' };
     el.innerHTML = Array.from(map.entries()).map(function(pair){
       var u = pair[0], level = pair[1];
       var email = (people[u] && people[u].email) || u;
       return '<div class="spacerow">' +
         '<span class="dot" style="background:#4f8cff"></span>' +
         '<span style="flex:1;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' +
-          esc(email) + ' <i style="color:var(--dim)">— ' + (labelOf[level] || level) + '</i>' +
+          esc(email) +
         '</span>' +
+        '<select class="accessSelect" data-access-uid="' + esc(u) + '">' +
+          '<option value="view"' + (level === 'view' ? ' selected' : '') + '>View only</option>' +
+          '<option value="suggest"' + (level === 'suggest' ? ' selected' : '') + '>Can suggest</option>' +
+          '<option value="edit"' + (level === 'edit' ? ' selected' : '') + '>Can edit</option>' +
+        '</select>' +
         '<button class="iconbtn danger" data-remove-access="' + esc(u) + '" title="Remove access">✕</button>' +
       '</div>';
     }).join('');
@@ -2969,7 +3020,22 @@ $('#shareCodeJoin').addEventListener('click', async function(){
   toast('Request sent');
   await loadSharingReceivedList();
 });
-
+$('#shareAccessList').addEventListener('change', async function(e){
+  var sel = e.target.closest('select.accessSelect');
+  if(!sel) return;
+  var uid = sel.getAttribute('data-access-uid');
+  var newLevel = sel.value;
+  var res = await updateAccessLevel(uid, newLevel);
+  if(res.error){
+    toast(res.error);
+    loadSharingAccessList();   /* refresh to undo the visual change */
+    return;
+  }
+  toast('Access updated to ' + newLevel);
+  loadSharingAccessList();
+  refreshEditTargets();
+  renderViewPicker();
+});
 $('#shareAccessList').addEventListener('click', async function(e){
   var btn = e.target.closest('[data-remove-access]');
   if(!btn) return;
