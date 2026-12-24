@@ -56011,7 +56011,7 @@ function drawMinimap(dt) {
     g.fillRect(mmX(it.x) - 3, mmZ(it.z) - 3, 6, 6);
   }
   for (const p of healPacks) {
-    g.fillStyle = p.team === player.team ? "#66ff99" : "#ff3333";
+    g.fillStyle = p.team === player.team ? "#66ff99" : "#ff8333";
     g.beginPath(); g.arc(mmX(p.pos.x), mmZ(p.pos.z), 4, 0, 7); g.fill();
   }
   for (const c of chars) {
