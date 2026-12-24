@@ -53713,7 +53713,7 @@ WEAPONS.sniper.zoom = 4.2; WEAPONS.sniper.scope = true;
 WEAPONS.magnum.zoom = 2.0;   // only the sniper has a scope overlay
 WEAPONS.rifle.zoom = 2.0;
 const SPAWN_WEAPONS = ["rifle", "shotgun", "minigun", "sniper", "magnum"];   // what the centre spawner hands out
-const SPAWNER_TIME = 10, SPAWN_IDLE = 20, SPAWN_BASIC_CHANCE = 0.22;   // refill delay, seconds before an untouched weapon is re-rolled, odds of a pistol/SMG
+const SPAWNER_TIME = 1, SPAWN_IDLE = 30, SPAWN_BASIC_CHANCE = 0.22;   // refill delay, seconds before an untouched weapon is re-rolled, odds of a pistol/SMG
 const SET_STORE = "arenaStrikeSettings";
 const settings = { sens: 1, crouchToggle: true, zoomToggle: true, startWeapons: ["pistol", "smg"] };   // the two starter weapons you pick from pistol / smg / knife (first one is held first)
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SET_STORE) || "{}")); } catch (err) { /* ignore */ }
