@@ -53719,19 +53719,27 @@ const settings = { sens: 1, crouchToggle: true, zoomToggle: true, startWeapons: 
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SET_STORE) || "{}")); } catch (err) { /* ignore */ }
 if (!Array.isArray(settings.startWeapons) || settings.startWeapons.length !== 2 || settings.startWeapons.some(k => !["pistol", "smg", "knife"].includes(k)) || settings.startWeapons[0] === settings.startWeapons[1]) settings.startWeapons = ["pistol", "smg"];
 const banned = new Set();   // weapons the host switched off for this match
+
 const BASIC = ["pistol", "smg", "knife"];
+// weakest first: used whenever a banned weapon has to be replaced
+const WEAK_ORDER = ["pistol", "smg", "rifle", "shotgun", "magnum", "minigun", "sniper", "knife"];
+const allowed = () => WEAK_ORDER.filter(k => !banned.has(k));
+const weakest = () => allowed()[0] || "pistol";
 const fixStart = sw => {
-  const out = sw.filter(k => BASIC.includes(k) && !banned.has(k)).slice(0, 2);
-  const pool = (sw.length >= 2 ? BASIC : Object.keys(WEAPONS)).filter(k => !out.includes(k) && !banned.has(k));
+  const ok = allowed();
+  const out = sw.filter(k => ok.includes(k)).slice(0, 2);
   while (out.length < 2) {
-    const l = pool.length ? pool : Object.keys(WEAPONS).filter(k => !out.includes(k));
-    out.push(l.splice(Math.floor(Math.random() * l.length), 1)[0]);
+    const pool = ok.filter(k => !out.includes(k));
+    const src = pool.length ? pool : ok;   // only one weapon left -> same weapon in both slots
+    out.push(sw.length >= 2 ? (src[0] || "pistol") : (src[Math.floor(Math.random() * src.length)] || "pistol"));
   }
   return out;
 };
-const GG_LADDER = () => ["pistol", "smg", "shotgun", "rifle", "magnum", "sniper", "minigun", "knife"].filter(k => k === "knife" || !banned.has(k));
-const ggLoadout = c => { const l = GG_LADDER(); return [l[Math.min(c.gg || 0, l.length - 1)], "knife"]; };
-const startLoadout = isPlayer => rules.gun ? ggLoadout({ gg: 0 }) : fixStart(isPlayer ? settings.startWeapons : ["pistol"]);
+const GG_LADDER = () => ["pistol", "smg", "shotgun", "rifle", "magnum", "sniper", "minigun", "knife"].filter(k => !banned.has(k));
+const ggLoadout = c => {
+  const l = GG_LADDER();
+  return [l[Math.min(c.gg || 0, l.length - 1)], banned.has("knife") ? weakest() : "knife"];
+};const startLoadout = isPlayer => rules.gun ? ggLoadout({ gg: 0 }) : fixStart(isPlayer ? settings.startWeapons : ["pistol"]);
 const WIN_KILLS = 25;
 const rules = { mode: "kills", kills: WIN_KILLS, mins: 5, infG: false, infH: false, gun: false };
 let timeLeft = 0;
@@ -55589,11 +55597,13 @@ for (const s of spawner.slots) {
 }
 function stockSlot(s) {
   if (rules.gun) return;
+  const ok = allowed();
   const shown = spawnerItems().map(i => i.key);
-  const basic = BASIC.filter(k => !banned.has(k)), main = SPAWN_WEAPONS.filter(k => !banned.has(k));
-  const pool = (Math.random() < SPAWN_BASIC_CHANCE || !main.length ? basic : main).filter(k => !shown.includes(k));
-  if (!pool.length) pool.push(...main.concat(basic).filter(k => !shown.includes(k)));
-  if (!pool.length) pool.push(...main.concat(basic));
+  const basic = BASIC.filter(k => ok.includes(k)), main = SPAWN_WEAPONS.filter(k => ok.includes(k));
+  let pool = (Math.random() < SPAWN_BASIC_CHANCE || !main.length ? basic : main).filter(k => !shown.includes(k));
+  if (!pool.length) pool = main.concat(basic).filter(k => !shown.includes(k));
+  if (!pool.length) pool = main.concat(basic);
+  if (!pool.length) return;
   const key = pool[Math.floor(Math.random() * pool.length)];
   s.item = makeWeaponItem(key, s.x, PLAT_TOP + 0.3, 0, true);
   s.item.slot = s;
@@ -56465,11 +56475,8 @@ $("lbBan").addEventListener("click", e => {
   const k = e.target.dataset && e.target.dataset.w;
   if (!k) return;
   if (banned.has(k)) banned.delete(k);
-  else {
-    banned.add(k);
-    if (BASIC.every(b => banned.has(b))) { banned.delete(k); alert("Keep at least one of Pistol, SMG and Knife so everyone has a starting weapon."); }
-    if (banList.every(w => banned.has(w))) banned.delete(k);
-  }
+  else if (banList.every(w => w === k || banned.has(w))) alert("Leave at least one weapon unbanned.");
+  else banned.add(k);
   renderBans();
 });
 renderBans();
