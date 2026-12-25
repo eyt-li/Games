@@ -54247,6 +54247,15 @@ function makeChar(team, name, isPlayer) {
   dec(new THREE.BoxGeometry(0.08, 0.12, 0.18), darkMat, 0.3, 1.1, 0.0);        // gun stock
   g.position.copy(c.pos);
   g.rotation.y = c.yaw;
+  const shield = new THREE.Mesh(
+    new THREE.SphereGeometry(1.1, 20, 14),
+    new THREE.MeshBasicMaterial({ color: 0x66ccff, transparent: true, opacity: 0.25, depthWrite: false, side: THREE.DoubleSide })
+  );
+  shield.position.y = 0.95;
+  shield.scale.y = 1.0;
+  shield.visible = false;
+  g.add(shield);   // not in hitMeshes, so shots pass through it
+  c.shield = shield;
   scene.add(g);
   c.group = g;
   c.ammos = c.loadout.map(k => WEAPONS[k].mag);
@@ -54440,6 +54449,9 @@ const hurtEl = document.createElement("div");
 hurtEl.style.cssText = "position:fixed;inset:0;pointer-events:none;opacity:0;z-index:3;background:radial-gradient(circle at center,transparent 60%,rgba(220,0,0,.35) 100%)";
 document.body.appendChild(hurtEl);
 let hurtA = 0;
+const shieldEl = document.createElement("div");
+shieldEl.style.cssText = "position:fixed;inset:0;pointer-events:none;opacity:0;z-index:3;background:radial-gradient(circle at center,rgba(100,200,255,.08) 40%,rgba(80,170,255,.45) 100%);box-shadow:inset 0 0 60px rgba(100,200,255,.6)";
+document.body.appendChild(shieldEl);
 function updateFeel(dt) {
   if (player.alive && player.hp < lastHp - 0.5) {
     hurtA = Math.min(0.7, hurtA + (lastHp - player.hp) / 80);
@@ -56088,6 +56100,7 @@ function buildMatch(roster, myNid) {
     const mine = e.nid === myNid;
     const c = makeChar(e.team, e.name, mine);
     c.nid = e.nid;
+	  c.immuneUntil = performance.now() + SPAWN_IMMUNITY * 1000;
     c.isBot = !!e.bot && net.role !== "client";
     if (mine) player = c;
     if (net.role === "host" && e.pid > 0) {
@@ -56370,7 +56383,9 @@ function applySnapshot(m) {
         showWeapon();
       }
     } else {
+	const wasAlive = c.alive;
       c.alive = !!alive;
+      if (!wasAlive && c.alive) c.immuneUntil = performance.now() + SPAWN_IMMUNITY * 1000;
       c.hp = hp; c.crouch = !!cr; c.cur = cur;
       c.loadout = [l0, l1];
       c.net.x = x; c.net.y = y; c.net.z = z; c.net.yaw = yaw;
@@ -56582,6 +56597,10 @@ function loop() {
     }
   }
   for (const c of chars) {
+  const sh = c.alive && isImmune(c);
+    c.shield.visible = sh && !c.isPlayer;
+    if (sh) c.shield.material.opacity = 0.2 + 0.1 * Math.sin(performance.now() / 120);
+    if (c.isPlayer) shieldEl.style.opacity = sh ? 0.6 + 0.25 * Math.sin(performance.now() / 120) : 0;
     if (c.isPlayer || !c.alive) { c.bar.visible = false; c.tag.visible = false; continue; }
     c.bar.visible = true;
     c.tag.visible = c.team === player.team;
